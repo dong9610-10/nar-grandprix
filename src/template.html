@@ -87,7 +87,7 @@ button:disabled{opacity:.55;cursor:wait}
 #touch .grp{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
 #touch .col{display:flex;flex-direction:column;align-items:center;gap:10px}
 #steerPad{position:absolute;left:0;bottom:0;width:48vw;height:58vh;pointer-events:auto;touch-action:none}
-.ring{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:150px;height:76px;border-radius:40px;border:3px solid rgba(255,255,255,.7);background:rgba(36,27,47,.28);transition:opacity .2s}
+.ring{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:190px;height:76px;border-radius:40px;border:3px solid rgba(255,255,255,.7);background:rgba(36,27,47,.28);transition:opacity .2s}
 .knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,250,240,.92);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
 .padHint{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 84px);font-size:13px;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;white-space:nowrap}
 .tb{width:72px;height:72px;border-radius:50%;background:rgba(255,250,240,.85);border:3px solid var(--ink);font-size:16px;box-shadow:0 4px 0 var(--ink);touch-action:none;line-height:1.05}
@@ -98,6 +98,12 @@ button:disabled{opacity:.55;cursor:wait}
 .touch #speedo{bottom:auto;top:calc(max(14px,env(safe-area-inset-top)) + 96px);right:max(8px,env(safe-area-inset-right));width:112px;height:112px}
 @media (orientation:landscape){.touch #speedo{top:auto;bottom:max(6px,env(safe-area-inset-bottom));right:auto;left:50%;transform:translateX(-50%);width:104px;height:104px}}
 #fsBtn{position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 48px);height:40px;padding:0 10px;z-index:5;border-radius:12px;background:rgba(255,250,240,.92);border:3px solid var(--ink);font-size:14px}
+#rotate{z-index:40;display:grid;place-items:center;background:rgba(36,27,47,.92);color:#fff;text-align:center}
+#rotate h2{font-weight:400;font-size:26px;margin:18px 0 6px}#rotate p{margin:0 0 16px;opacity:.8}
+#rotate .seg{color:var(--ink)}
+.phone{width:56px;height:96px;margin:0 auto;border:5px solid #fff;border-radius:12px;animation:rot 2.2s ease-in-out infinite}
+@keyframes rot{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.phone{animation:none;transform:rotate(-90deg)}}
 #toast{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(36,27,47,.88);color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;z-index:30;pointer-events:none;white-space:nowrap}
 .opts button{font-size:15px;padding:8px}
 .tb.dn{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
@@ -215,7 +221,7 @@ tr.me td{background:var(--mus)}
 <div id="pause" class="ov" hidden style="background:rgba(36,27,47,.35)">
  <div class="card"><h2>잠깐 쉬어요</h2><p>나르가 물 한 모금 마시는 중</p>
   <div class="btns"><button class="p" id="resume">계속하기</button><button id="restart1">다시 시작</button><button id="toMenu1">캐릭터 선택</button></div>
-  <div class="btns opts"><button id="tiltBtn" hidden>조향: 드래그</button><button id="fsBtn2" hidden>전체화면</button><button id="muteBtn2">소리 켬</button></div></div>
+  <div class="btns opts"><button id="tiltBtn" hidden>조향: 드래그</button><button id="assistBtn" hidden>조향 보조: 켬</button><button id="fsBtn2" hidden>전체화면</button><button id="muteBtn2">소리 켬</button></div></div>
 </div>
 
 <div id="result" class="ov" hidden style="background:rgba(36,27,47,.35)">
@@ -226,4 +232,5 @@ tr.me td{background:var(--mus)}
 <button id="mute" aria-label="소리" hidden>소리 켬</button>
 <button id="fsBtn" hidden>전체화면</button>
 <div id="toast" hidden></div>
+<div id="rotate" class="ov" hidden><div class="rbox"><div class="phone"></div><h2>폰을 가로로 돌려주세요</h2><p>가로 화면에서 조작이 훨씬 편해요</p><button class="seg" id="rotateSkip">세로로 계속하기</button></div></div>
 <!--SCRIPT-->

@@ -75,7 +75,7 @@ export function createGame(R, W, KV, ui) {
   }
 
   // ---------- state ----------
-  const G = { state: 'menu', karts: [], player: null, raceT: 0, cdT: 0, finishOrder: [], sel: 0, diff: 'normal', paused: false, startPress: -1, resultT: 0, wrongT: 0, camYaw: 0, leader: -1, lastLapMsg: 0, shake: 0, camRoll: 0, orbit: 0 };
+  const G = { assist: true, state: 'menu', karts: [], player: null, raceT: 0, cdT: 0, finishOrder: [], sel: 0, diff: 'normal', paused: false, startPress: -1, resultT: 0, wrongT: 0, camYaw: 0, leader: -1, lastLapMsg: 0, shake: 0, camRoll: 0, orbit: 0 };
   const inp = { left: 0, right: 0, gas: 0, brake: 0, drift: 0, item: 0, touch: false };
   G.inp = inp;
   const prepped = new Set();
@@ -85,7 +85,7 @@ export function createGame(R, W, KV, ui) {
   function newKart(ci, isP) {
     const c = CHARS[ci], v = prep(ci);
     return { c, ci, isP, v, x: 0, y: 0, z: 0, vy: 0, air: false, gPrev: 0, idx: 0, lat: 0, h: 0, speed: 0, vx: 0, vz: 0, lap: -1, prog: 0, boost: 0, zoom: 0, spin: 0, spinA: 0, drift: 0, dDir: 0, charge: 0, hop: 0, item: null, cnt: 0, roll: 0, steer: 0,
-      maxS: 39 + c.spd * 1.8, acc: 16 + c.acc * 3.2, turn: 1.5 + c.hdl * 0.16, rb: 1, aiLat: 0, aiLatT: 0, aiItemT: 2, fin: false, finT: 0, lapT: [], lapStart: 0, rank: 0, padCd: 0, skill: 1, skidD: 0, pitch: 0, treats: 0, weave: 0, weaveSide: 0, inTun: false, jumpQ: false, hopCd: 0, pantN: 0, afDone: false };
+      maxS: 35 + c.spd * 1.6, acc: 15 + c.acc * 3, turn: 1.5 + c.hdl * 0.16, rb: 1, aiLat: 0, aiLatT: 0, aiItemT: 2, fin: false, finT: 0, lapT: [], lapStart: 0, rank: 0, padCd: 0, skill: 1, skidD: 0, pitch: 0, treats: 0, weave: 0, weaveSide: 0, inTun: false, jumpQ: false, hopCd: 0, pantN: 0, afDone: false };
   }
   function groundY(k) {
     const f = ((k.x - CX[k.idx]) * TX[k.idx] + (k.z - CZ[k.idx]) * TZ[k.idx]) / SEG;
@@ -110,6 +110,7 @@ export function createGame(R, W, KV, ui) {
       k.v.root.visible = true; k.v.label.visible = !k.isP;
       G.karts.push(k); if (k.isP) G.player = k;
     });
+    G.look = null; G.camBack = 8;
     G.raceT = 0; G.cdT = 0; G.finishOrder = []; G.state = 'countdown'; G.startPress = -1; G.camYaw = G.player.h; G.wrongT = 0; G.leader = -1; G.paused = false;
     W.setLights(0); W.boxes.forEach(b => { b.t = 0; b.g.visible = true; });
     skid.count = 0; skHead = 0; AG.hurdles.forEach(h => h.down = 0); AG.treats.forEach(tr => tr.t = 0); AG.lure.idx = 30;
@@ -193,7 +194,11 @@ export function createGame(R, W, KV, ui) {
   }
 
   function stepKart(k, dt) {
-    const I = driveInput(k, dt); k.steer = lerp(k.steer, I.steer, clamp(dt * 10, 0, 1));
+    const I = driveInput(k, dt);
+    if (k.isP) { // ramp steering in gently, let it return a bit faster: no twitchy snaps
+      const into = Math.abs(I.steer) > Math.abs(k.steer) && (Math.sign(I.steer) === Math.sign(k.steer) || k.steer === 0);
+      const rate = into ? 3.4 : 6.5; k.steer += clamp(I.steer - k.steer, -rate * dt, rate * dt);
+    } else k.steer = lerp(k.steer, I.steer, clamp(dt * 5, 0, 1));
     if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; if (k.isP) { sfx('item'); ui.item(k); buzz(12); } } }
     k.boost = Math.max(0, k.boost - dt); k.zoom = Math.max(0, k.zoom - dt); k.hop = Math.max(0, k.hop - dt); k.padCd = Math.max(0, k.padCd - dt);
     const onRoad = Math.abs(k.lat) < T.ROAD + 1.2;
@@ -217,9 +222,19 @@ export function createGame(R, W, KV, ui) {
         k.drift = 0; k.charge = 0;
       }
       let st = k.steer;
-      if (k.drift) { st = k.dDir * lerp(0.4, 1.3, (clamp(I.steer * k.dDir, -1, 1) + 1) / 2); k.charge += dt * (0.75 + 0.5 * Math.abs(I.steer)); }
-      const tr = k.turn * clamp(Math.abs(k.speed) / 14, 0, 1) * (k.speed >= 0 ? 1 : -1) * (k.drift ? 1.12 : 1) * (k.speed > k.maxS * 1.1 ? 0.85 : 1) * (k.air ? 0.35 : 1);
-      k.h -= st * tr * dt;
+      if (k.drift) { st = k.dDir * lerp(0.55, 1.25, (clamp(I.steer * k.dDir, -1, 1) + 1) / 2); k.charge += dt * (0.75 + 0.5 * Math.abs(I.steer)); }
+      const v = Math.abs(k.speed), Rt = (9 + 0.42 * v) * (1.2 - k.c.hdl * 0.05);
+      let yawRate = (v / Rt) * Math.min(1, v / 6) * (k.drift ? 1.15 : 1) * (k.air ? 0.3 : 1) * (k.speed >= 0 ? 1 : -1);
+      k.yawVel = lerp(k.yawVel || 0, -st * yawRate, clamp(dt * 9, 0, 1));
+      k.h += k.yawVel * dt;
+      // steering assist for thumbs: with no input, ease the heading along the track
+      if (k.isP && inp.touch && G.assist && !k.drift && !k.air && k.speed > 6) {
+        // look ahead along the track, keep the current line but pull back from the edges
+        const la = Math.round((10 + k.speed * 0.45) / SEG), ti = wi(k.idx + la), keep = clamp(k.lat, -6, 6) * 0.7;
+        const want = Math.atan2(CX[ti] + RX[ti] * keep - k.x, CZ[ti] + RZ[ti] * keep - k.z), err = wrapA(want - k.h);
+        const w = Math.abs(I.steer) < 0.08 ? 2.2 : Math.abs(k.lat) > T.ROAD - 1 ? 0.8 : 0;
+        k.h += err * Math.min(1, dt * w);
+      }
     }
     const fx = Math.sin(k.h) * k.speed, fz = Math.cos(k.h) * k.speed, grip = k.air ? 0.6 : k.drift ? 3.2 : 9, gt = clamp(grip * dt, 0, 1);
     k.vx = lerp(k.vx, fx, gt); k.vz = lerp(k.vz, fz, gt);
@@ -231,8 +246,8 @@ export function createGame(R, W, KV, ui) {
       const vn = k.vx * nx + k.vz * nz, sp = Math.hypot(k.vx, k.vz) + 1e-3;
       if (vn > 0) {
         const hard = clamp(vn / sp, 0, 1);
-        k.vx -= nx * vn * 1.3; k.vz -= nz * vn * 1.3; k.speed *= 1 - 0.6 * hard;
-        k.h += wrapA(T.heading(i) - k.h) * (0.08 + 0.3 * hard);
+        k.vx -= nx * vn * 1.15; k.vz -= nz * vn * 1.15; k.speed *= 1 - 0.45 * hard;
+        k.h += wrapA(T.heading(i) - k.h) * Math.min(1, dt * (2 + 9 * hard)); k.yawVel = 0;
         if (hard > 0.2) { if (k.isP && k.speed > 12) { sfx('bump'); G.shake = Math.max(G.shake, 0.4 * hard); } k.drift = 0; }
         for (let n = 0; n < 3; n++) sparks.emit(k.x, k.y + 0.6, k.z, (Math.random() - 0.5) * 6, 2 + Math.random() * 3, (Math.random() - 0.5) * 6, 0.4, '#ffd27a');
       }
@@ -310,8 +325,8 @@ export function createGame(R, W, KV, ui) {
 
   function stepRemote(k, dt) {
     const n = k.net; if (!n) return;
-    const age = Math.min((performance.now() - n.at) / 1000, 0.5), px = n.x + Math.sin(n.h) * n.speed * age, pz = n.z + Math.cos(n.h) * n.speed * age;
-    const a = clamp(dt * 12, 0, 1); k.x = lerp(k.x, px, a); k.z = lerp(k.z, pz, a); k.y = lerp(k.y, n.y, a);
+    const age = Math.min((performance.now() - n.at) / 1000, 0.2), px = n.x + Math.sin(n.h) * n.speed * age, pz = n.z + Math.cos(n.h) * n.speed * age;
+    const a = clamp(dt * 8, 0, 1); k.x = lerp(k.x, px, a); k.z = lerp(k.z, pz, a); k.y = lerp(k.y, n.y, a);
     k.h += wrapA(n.h - k.h) * a; k.speed = n.speed; k.vx = Math.sin(k.h) * k.speed; k.vz = Math.cos(k.h) * k.speed; k.vy = 0;
     k.drift = n.f & 1 ? 1 : 0; k.dDir = n.f & 2 ? 1 : -1; k.air = !!(n.f & 4); k.boost = n.f & 8 ? 0.2 : 0; k.zoom = n.f & 16 ? 0.2 : 0; k.spin = n.f & 32 ? 0.2 : 0; k.spinA = k.spin ? k.spinA + dt * 13 : 0;
     k.steer = lerp(k.steer, clamp(wrapA(n.h - (k.ph ?? n.h)) * -20, -1, 1), a); k.ph = n.h;
@@ -328,9 +343,9 @@ export function createGame(R, W, KV, ui) {
     for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) {
       const a = K[i], b = K[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d < 2.8 && d > 0.001 && Math.abs(a.y - b.y) < 2) {
-        const nx = dx / d, nz = dz / d, p = (2.8 - d) / (a.remote || b.remote ? 1 : 2); if (!a.remote) { a.x -= nx * p; a.z -= nz * p; } if (!b.remote) { b.x += nx * p; b.z += nz * p; }
+        const nx = dx / d, nz = dz / d, p = (2.8 - d) * (a.remote || b.remote ? 0.6 : 0.3); if (!a.remote) { a.x -= nx * p; a.z -= nz * p; } if (!b.remote) { b.x += nx * p; b.z += nz * p; }
         if (a.zoom > 0 && b.zoom <= 0) hit(b, '우다다에 쾅!'); else if (b.zoom > 0 && a.zoom <= 0) hit(a, '우다다에 쾅!');
-        else { const t = (a.speed - b.speed) * 0.15; if (!a.remote) a.speed -= t; if (!b.remote) b.speed += t; if ((a.isP || b.isP) && Math.abs(t) > 0.5) sfx('bump'); }
+        else { const t = (a.speed - b.speed) * 0.08; if (!a.remote) a.speed -= t; if (!b.remote) b.speed += t; if ((a.isP || b.isP) && Math.abs(t) > 0.5) sfx('bump'); }
       }
     }
   }
@@ -368,7 +383,8 @@ export function createGame(R, W, KV, ui) {
   function placeKart(k, dt, t) {
     const v = k.v, r = v.root;
     r.position.set(k.x, k.y, k.z);
-    r.rotation.y = k.h + (k.drift ? -k.dDir * 0.5 : 0) + k.spinA;
+    k.visYaw = lerp(k.visYaw || 0, k.drift ? -k.dDir * 0.42 : 0, clamp(dt * 7, 0, 1));
+    r.rotation.y = k.h + k.visYaw + k.spinA;
     const slope = T.SLOPE[k.idx] * Math.cos(wrapA(k.h - T.heading(k.idx)));
     const pt = k.air ? clamp(-k.vy * 0.02, -0.3, 0.3) : -Math.atan(slope);
     k.pitch = lerp(k.pitch, pt, clamp(dt * 8, 0, 1));
@@ -395,9 +411,10 @@ export function createGame(R, W, KV, ui) {
     }
     camera.clearViewOffset();
     const p = G.player;
-    G.camYaw += wrapA(p.h - G.camYaw) * clamp(dt * (p.drift ? 3 : 5), 0, 1);
-    const fast = p.boost > 0 || p.zoom > 0 ? 1 : 0, spf = clamp(Math.abs(p.speed) / 50, 0, 1);
-    const back = 7.4 + spf * 1.2 + fast * 1.2, up = 3.1 + spf * 0.3;
+    G.camYaw += wrapA(p.h + (p.visYaw || 0) * 0.4 - G.camYaw) * clamp(dt * 3.2, 0, 1);
+    const fast = p.boost > 0 || p.zoom > 0 ? 1 : 0, spf = clamp(Math.abs(p.speed) / 45, 0, 1);
+    G.camBack = lerp(G.camBack || 8, 7.8 + spf * 1.0 + fast * 1.0, clamp(dt * 2, 0, 1));
+    const back = G.camBack, up = 3.3 + spf * 0.25;
     if (G.state === 'finished' || G.state === 'results') {
       G.orbit += dt * 0.35; const a = p.h + Math.PI * 0.85 + G.orbit, r = 9;
       tmpV.set(p.x + Math.sin(a) * r, p.y + 3.2, p.z + Math.cos(a) * r);
@@ -409,15 +426,17 @@ export function createGame(R, W, KV, ui) {
     if (G.state === 'countdown') {
       const e = 1 - Math.pow(1 - clamp(G.cdT / 2.7, 0, 1), 3), a = G.camYaw + Math.PI * (1 - e) * 0.95, r = lerp(14, back, e);
       camera.position.set(p.x - Math.sin(a) * r, p.y + lerp(4, up, e), p.z - Math.cos(a) * r);
-    } else camera.position.lerp(tmpV, clamp(dt * 8, 0, 1));
-    G.shake = Math.max(0, G.shake - dt * 2.2);
-    const sk = G.shake * G.shake * 0.35 + (fast ? 0.025 : 0) + spf * 0.012;
-    camera.position.x += (Math.random() - 0.5) * sk; camera.position.y += (Math.random() - 0.5) * sk;
-    camera.lookAt(p.x + Math.sin(G.camYaw) * 6, p.y + 2.1, p.z + Math.cos(G.camYaw) * 6);
-    G.camRoll = lerp(G.camRoll, -p.steer * 0.035 * spf - (p.drift ? p.dDir * 0.03 : 0), clamp(dt * 4, 0, 1));
+    } else camera.position.lerp(tmpV, clamp(dt * 6, 0, 1));
+    G.shake = Math.max(0, G.shake - dt * 2.5);
+    const sk = G.shake * G.shake * 0.2;
+    if (sk > 0.001) { camera.position.x += (Math.random() - 0.5) * sk; camera.position.y += (Math.random() - 0.5) * sk; }
+    if (!G.look) G.look = new THREE.Vector3(p.x, p.y + 2, p.z);
+    G.look.lerp(tmpV.set(p.x + Math.sin(G.camYaw) * 6, p.y + 2.1, p.z + Math.cos(G.camYaw) * 6), clamp(dt * 10, 0, 1));
+    camera.lookAt(G.look);
+    G.camRoll = lerp(G.camRoll, -p.steer * 0.018 * spf, clamp(dt * 3, 0, 1));
     camera.rotateZ(G.camRoll);
-    const portrait = innerWidth < innerHeight, tf = (portrait ? 78 : 62) + fast * 10 + spf * 8;
-    camera.fov = lerp(camera.fov, tf, 0.08); camera.updateProjectionMatrix();
+    const portrait = innerWidth < innerHeight, tf = (portrait ? 76 : 62) + fast * 7 + spf * 6;
+    camera.fov = lerp(camera.fov, tf, clamp(dt * 2.5, 0, 1)); camera.updateProjectionMatrix();
     R.follow(p.x, p.y, p.z);
   }
 

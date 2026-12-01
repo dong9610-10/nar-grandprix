@@ -8,7 +8,7 @@ import { CHARS } from './dogs.js';
 import { createGame, DIFF, LAPS, ITEMS } from './game.js';
 import * as T from './track.js';
 import { initAudio, sfx, bark, setMuted, isMuted } from './audio.js';
-import { clamp } from './util.js';
+import { clamp, lerp } from './util.js';
 import { createMP } from './mp.js';
 
 {
@@ -106,7 +106,7 @@ import { createMP } from './mp.js';
   }
   function startRace(grid) {
     if (kartsDone < 8) return;
-    initAudio(); G.sel = sel; G.diff = diff;
+    initAudio(); G.sel = sel; G.diff = diff; if (!grid) landscapeNow();
     if (!grid && MP && MP.online() && MP.lobby().length > 1) { if (MP.isHost()) MP.startRace(); return; }
     G.setupRace(grid ? { grid } : null);
     if (MP) MP.setPhase(grid ? 'race' : 'solo');
@@ -165,18 +165,19 @@ import { createMP } from './mp.js';
   // ---------- analog steering pad (left thumb) ----------
   const pad = $('#steerPad'), ring = $('#ring'), knob = $('#knob');
   let padId = null, padX0 = 0;
-  const setAxis = v => { if (G) { G.inp.axis = v; G.inp.axisOn = true; } knob.style.transform = `translateX(${v * 44}px)`; };
+  const shape = x => { const a = Math.abs(x); return a < 0.06 ? 0 : Math.sign(x) * Math.pow((a - 0.06) / 0.94, 1.45); };
+  const setAxis = v => { if (G) { G.inp.axis = shape(v); G.inp.axisOn = true; } knob.style.transform = `translateX(${v * 56}px)`; };
   pad.addEventListener('pointerdown', e => {
     e.preventDefault(); initAudio(); if (tilt.on) return; padId = e.pointerId; padX0 = e.clientX; try { pad.setPointerCapture(e.pointerId); } catch (er) { }
-    const r = pad.getBoundingClientRect(); ring.style.left = Math.max(8, e.clientX - r.left - 75) + 'px'; ring.style.bottom = Math.max(8, r.bottom - e.clientY - 38) + 'px'; $('#padHint').hidden = true; setAxis(0);
+    const r = pad.getBoundingClientRect(); ring.style.left = Math.max(8, e.clientX - r.left - 95) + 'px'; ring.style.bottom = Math.max(8, r.bottom - e.clientY - 38) + 'px'; $('#padHint').hidden = true; setAxis(0);
   });
-  pad.addEventListener('pointermove', e => { if (e.pointerId !== padId) return; setAxis(clamp((e.clientX - padX0) / 52, -1, 1)); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId !== padId) return; setAxis(clamp((e.clientX - padX0) / 72, -1, 1)); });
   const padUp = e => { if (e.pointerId !== padId) return; padId = null; setAxis(0); ring.style.left = ''; ring.style.bottom = ''; };
   pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
   // ---------- tilt steering (optional) ----------
   const tilt = { on: false, zero: 0, raw: 0 };
   const tiltAngle = e => { const o = (screen.orientation && screen.orientation.angle) || window.orientation || 0; return o === 90 ? e.beta : o === -90 || o === 270 ? -e.beta : e.gamma; };
-  addEventListener('deviceorientation', e => { if (e.gamma == null) return; tilt.raw = tiltAngle(e) || 0; if (tilt.on && G) { G.inp.axis = clamp((tilt.raw - tilt.zero) / 20, -1, 1); G.inp.axisOn = true; knob.style.transform = `translateX(${G.inp.axis * 44}px)`; } });
+  addEventListener('deviceorientation', e => { if (e.gamma == null) return; tilt.raw = tiltAngle(e) || 0; if (tilt.on && G) { const x = clamp((tilt.raw - tilt.zero) / 26, -1, 1); tilt.s = lerp(tilt.s || 0, x, 0.35); G.inp.axis = shape(tilt.s); G.inp.axisOn = true; knob.style.transform = `translateX(${tilt.s * 56}px)`; } });
   if (isTouch && 'DeviceOrientationEvent' in window) $('#tiltBtn').hidden = false;
   $('#tiltBtn').onclick = async () => {
     if (!tilt.on && typeof DeviceOrientationEvent.requestPermission === 'function') { try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { toast('기울기 센서 권한이 없어서 드래그 조향을 써요'); return; } } catch (er) { toast('기울기 센서를 쓸 수 없어요'); return; } }
@@ -184,10 +185,18 @@ import { createMP } from './mp.js';
     $('#tiltBtn').textContent = tilt.on ? '조향: 기울기' : '조향: 드래그'; $('#padHint').textContent = tilt.on ? '폰을 기울여서 조향' : '엄지로 좌우로 끌어서 조향'; $('#padHint').hidden = false;
     toast(tilt.on ? '지금 각도를 가운데로 잡았어요' : '드래그 조향으로 바꿨어요');
   };
+  $('#assistBtn').onclick = () => { G.assist = !G.assist; $('#assistBtn').textContent = '조향 보조: ' + (G.assist ? '켬' : '끔'); try { localStorage.setItem('nargp-assist', G.assist ? '1' : '0'); } catch (er) { } };
+  // ---------- landscape first: ask to rotate on phones held upright ----------
+  let portraitOk = false;
+  const checkRotate = () => { const show = isTouch && !portraitOk && innerHeight > innerWidth; $('#rotate').hidden = !show; };
+  addEventListener('resize', checkRotate); addEventListener('orientationchange', () => setTimeout(checkRotate, 200));
+  $('#rotateSkip').onclick = () => { portraitOk = true; checkRotate(); };
+  checkRotate();
   // ---------- fullscreen, wake lock, toast, pause on background ----------
   let toastT = null;
   function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2200); }
   const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && isTouch;
+  const landscapeNow = async () => { if (!isTouch) return; const d = document.documentElement; try { if (!document.fullscreenElement && d.requestFullscreen) await d.requestFullscreen({ navigationUI: 'hide' }); } catch (er) { } try { await screen.orientation.lock('landscape'); } catch (er) { } };
   const goFS = async () => { const d = document.documentElement; try { if (document.fullscreenElement || document.webkitFullscreenElement) { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; } await (d.requestFullscreen || d.webkitRequestFullscreen).call(d); try { await screen.orientation.lock('landscape'); } catch (er) { } } catch (er) { toast('이 브라우저는 전체화면을 지원하지 않아요'); } };
   if (fsOk) { $('#fsM').hidden = false; $('#fsBtn2').hidden = false; }
   $('#fsM').onclick = goFS;
@@ -282,6 +291,8 @@ import { createMP } from './mp.js';
     applyQuality();
     $('#load').hidden = true;
     enterMenu();
+    try { G.assist = localStorage.getItem('nargp-assist') !== '0'; } catch (er) { }
+    $('#assistBtn').textContent = '조향 보조: ' + (G.assist ? '켬' : '끔'); $('#assistBtn').hidden = !isTouch;
     MP = createMP(G, { onChange: renderOnline, startRace: grid => startRace(grid), ready: () => kartsDone === 8 });
     $('#nick').value = MP.name; MP.connect();
     window.__nar = { G, W, R, T, MP };
