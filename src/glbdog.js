@@ -19,7 +19,7 @@ export async function loadGLB(url) {
 const HEIGHT = 2.37; // head-top height in rig units, matches the procedural Nar
 function* run(gen) { let r; while (!(r = gen.next()).done) yield; return r.value; }
 
-export function* buildRunnerFromGLB(c, src) {
+export function* buildRunnerFromGLB(c, src, opt = {}) {
   const geo = src.geo.clone(), P = geo.attributes.position, n = P.count;
   if (!geo.attributes.normal) geo.computeVertexNormals();
   // --- normalise: feet on y=0, head towards +z, fixed height ---
@@ -103,7 +103,7 @@ export function* buildRunnerFromGLB(c, src) {
   const mat = new THREE.MeshPhysicalMaterial({ map: src.map, roughness: 0.86, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(c.sheen).multiplyScalar(0.5), envMapIntensity: 0.6 });
   const solid = new THREE.SkinnedMesh(geo, mat); solid.add(root); solid.updateMatrixWorld(true); solid.bind(skeleton);
   solid.castShadow = solid.receiveShadow = true; solid.frustumCulled = false;
-  const furM = furSkinned(geo, { len: 0.022, den: 95, layers: 10, fade: 24, map: src.map });
+  const furM = furSkinned(geo, { len: 0.022, den: 95, layers: opt.furLayers || 10, fade: 24, map: src.map });
   furM.bind(skeleton, solid.bindMatrix);
   const group = new THREE.Group(); group.rotation.order = 'YXZ'; group.add(solid, furM); group.scale.setScalar(1.5);
   const pl = (b, tip) => { const bp = b.userData.pos; return new THREE.Vector3(tip[0] - bp[0], tip[1] - bp[1], tip[2] - bp[2]); };

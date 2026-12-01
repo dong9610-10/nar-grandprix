@@ -9,7 +9,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 
 export const QUALITY = {
   low: { n: '낮음', pr: 1, shadow: 1024, bloom: false, ao: false, fur: 0, grass: 0.25, msaa: 0 },
-  mid: { n: '보통', pr: 1.25, shadow: 2048, bloom: true, ao: false, fur: 6, grass: 0.55, msaa: 4 },
+  mid: { n: '보통', pr: 1.25, shadow: 2048, bloom: true, ao: false, fur: 6, grass: 0.5, msaa: 2 },
   high: { n: '높음', pr: 1.75, shadow: 4096, bloom: true, ao: true, fur: 10, grass: 1, msaa: 4 },
 };
 

@@ -129,9 +129,11 @@ export function createGame(R, W, KV, ui) {
     k.spin = 1.1; k.drift = 0; k.charge = 0; k.boost = 0;
     for (let i = 0; i < 16; i++) sparks.emit(k.x, k.y + 3.4, k.z, (Math.random() - 0.5) * 8, 4 + Math.random() * 4, (Math.random() - 0.5) * 8, 0.9, '#ffe066');
     k.treats = Math.max(0, k.treats - 2);
-    if (k.isP) { whine(PITCH[k.c.id]); ui.flash(msg || '깨갱!'); G.shake = 0.8; } else if (dist(k, G.player) < 40) bark(PITCH[k.c.id], 1);
+    if (k.isP) { whine(PITCH[k.c.id]); ui.flash(msg || '깨갱!'); G.shake = 0.8; buzz([60, 40, 60]); } else if (dist(k, G.player) < 40) bark(PITCH[k.c.id], 1);
   }
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const buzz = ms => { if (inp.touch && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
+  G.buzz = buzz;
   G.applyHit = (k, msg) => { const r = k.remote; k.remote = false; hit(k, msg); k.remote = r; };
 
   function useItem(k) {
@@ -164,7 +166,7 @@ export function createGame(R, W, KV, ui) {
   G.press = (a) => { if (a === 'gas' && G.state === 'countdown' && G.startPress < 0) G.startPress = G.cdT; if (a === 'jump' && G.state === 'race' && G.player && !G.paused) G.player.jumpQ = true; };
 
   function driveInput(k, dt) {
-    if (k.isP && !k.fin) { const s = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); return { steer: s, gas: inp.touch ? !inp.brake : inp.gas, brake: inp.brake, drift: inp.drift }; }
+    if (k.isP && !k.fin) { let s = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (!s && inp.axisOn) s = inp.axis || 0; return { steer: s, gas: inp.touch ? !inp.brake : inp.gas, brake: inp.brake, drift: inp.drift }; }
     if (k.isP && k.fin) { const ti = wi(k.idx + 20); return { steer: clamp(-wrapA(Math.atan2(CX[ti] - k.x, CZ[ti] - k.z) - k.h) * 2, -1, 1), gas: false, brake: k.speed > 0.5, drift: 0 }; }
     k.aiLatT -= dt; if (k.aiLatT <= 0) { k.aiLatT = 2 + Math.random() * 3; k.aiLat = (Math.random() - 0.5) * 13; }
     let tl = k.aiLat;
@@ -192,7 +194,7 @@ export function createGame(R, W, KV, ui) {
 
   function stepKart(k, dt) {
     const I = driveInput(k, dt); k.steer = lerp(k.steer, I.steer, clamp(dt * 10, 0, 1));
-    if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; if (k.isP) { sfx('item'); ui.item(k); } } }
+    if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; if (k.isP) { sfx('item'); ui.item(k); buzz(12); } } }
     k.boost = Math.max(0, k.boost - dt); k.zoom = Math.max(0, k.zoom - dt); k.hop = Math.max(0, k.hop - dt); k.padCd = Math.max(0, k.padCd - dt);
     const onRoad = Math.abs(k.lat) < T.ROAD + 1.2;
     let max = k.maxS * k.rb * (onRoad || k.zoom > 0 ? 1 : 0.58) * (1 + k.treats * 0.012);
@@ -239,7 +241,7 @@ export function createGame(R, W, KV, ui) {
     const g = groundY(k);
     k.vy -= 40 * dt; k.y += k.vy * dt;
     if (k.y <= g) {
-      if (k.air && k.vy < -8) { for (let n = 0; n < 10; n++) smoke.emit(k.x + (Math.random() - 0.5) * 3, g + 0.3, k.z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4, 1 + Math.random(), (Math.random() - 0.5) * 4, 0.9, '#d8cfc0', 0.5, -0.5); if (k.isP) { sfx('land'); G.shake = Math.max(G.shake, 0.5); } }
+      if (k.air && k.vy < -8) { for (let n = 0; n < 10; n++) smoke.emit(k.x + (Math.random() - 0.5) * 3, g + 0.3, k.z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4, 1 + Math.random(), (Math.random() - 0.5) * 4, 0.9, '#d8cfc0', 0.5, -0.5); if (k.isP) { sfx('land'); G.shake = Math.max(G.shake, 0.5); buzz(25); } }
       k.y = g; k.air = false; k.vy = clamp((g - k.gPrev) / Math.max(dt, 1e-3), -30, 30);
     } else if (k.y - g > 0.3) k.air = true;
     k.gPrev = g;
@@ -256,7 +258,7 @@ export function createGame(R, W, KV, ui) {
     const hgt = k.y - groundY(k);
     for (const h of AG.hurdles) if (crossed(h.idx) && Math.abs(k.lat) < T.ROAD + 1.2) {
       if (hgt > 0.5) { k.boost = Math.max(k.boost, 0.45); if (k.isP) { sfx('ding'); ui.flash('허들 클리어!', 0.6, 1); } }
-      else if (h.down <= 0) { h.down = 2.6; k.speed *= 0.5; k.spin = Math.max(k.spin, 0.35); if (k.isP) { sfx('clatter'); whine(PITCH[k.c.id]); ui.flash('허들에 걸렸어!', 0.8, 1); G.shake = 0.5; } else if (dist(k, G.player) < 40) sfx('clatter'); }
+      else if (h.down <= 0) { h.down = 2.6; k.speed *= 0.5; k.spin = Math.max(k.spin, 0.35); if (k.isP) { sfx('clatter'); whine(PITCH[k.c.id]); ui.flash('허들에 걸렸어!', 0.8, 1); G.shake = 0.5; buzz(50); } else if (dist(k, G.player) < 40) sfx('clatter'); }
     }
     for (let pi = 0; pi < AG.poles.length; pi++) { const p = AG.poles[pi]; if (!crossed(p.idx)) continue;
       if (Math.abs(k.lat) < 0.9) { k.speed *= 0.7; p.wob = 0.35; k.weave = 0; if (k.isP) sfx('bump'); }
@@ -451,7 +453,7 @@ export function createGame(R, W, KV, ui) {
     for (const k of G.karts) placeKart(k, dt, t);
     // fur only close to the camera
     const fq = R.q.fur;
-    for (const k of G.karts) k.v.fur.setLayers(camera.position.distanceTo(k.v.root.position) < 22 ? fq : 0);
+    { const nmax = R.qKey === 'high' ? 8 : R.qKey === 'mid' ? 3 : 0, ds = G.karts.map(k => [camera.position.distanceTo(k.v.root.position), k]).sort((a, b) => a[0] - b[0]); ds.forEach(([d, k], i) => k.v.fur.setLayers(i < nmax && d < 22 ? fq : 0)); }
     updateCamera(dt, t);
     cullProps();
     const p = G.player; return { speed: G.state === 'race' ? clamp(Math.abs(p.speed) / 55, 0, 1) : 0, boost: G.state === 'race' && (p.boost > 0 || p.zoom > 0) ? 1 : 0 };

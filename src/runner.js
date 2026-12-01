@@ -286,11 +286,11 @@ export function furSkinned(geo, { len, den, layers = 10, fade = 30, map = null }
 }
 
 // ---------- build ----------
-export function* buildRunner(c) {
+export function* buildRunner(c, opt = {}) {
   const A = anatomy(c), P = [];
   const tail = addBody(c, P, A);
   const head = addHead(c, P, A);
-  const geo = yield* run(polygonizeGen(P, 0.03));
+  const geo = yield* run(polygonizeGen(P, opt.cell || 0.03));
 
   // skeleton
   const bones = {}, list = [];
@@ -321,7 +321,7 @@ export function* buildRunner(c) {
   const solid = new THREE.SkinnedMesh(geo, dogSolid(c));
   solid.add(root); solid.updateMatrixWorld(true); solid.bind(skeleton);
   solid.castShadow = solid.receiveShadow = true; solid.frustumCulled = false;
-  const fur = furSkinned(geo, { len: c.furLen, den: c.furDen, layers: 10, fade: 26 });
+  const fur = furSkinned(geo, { len: c.furLen, den: c.furDen, layers: opt.furLayers || 10, fade: 26 });
   fur.bind(skeleton, solid.bindMatrix);
 
   // rigid parts parented to bones (bind pose has identity rotations, so offsets are plain differences)

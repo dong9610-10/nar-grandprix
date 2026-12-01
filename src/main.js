@@ -36,12 +36,13 @@ import { createMP } from './mp.js';
   jobs.push({ gen: buildWorld(R, s => { stage = s; setLoad(); }), done: w => { W = w; worldDone = true; setLoad(); } });
   const order = [sel, ...[0, 1, 2, 3, 4, 5, 6, 7].filter(i => i !== sel)];
   // high-detail scanned-style models where we have them; procedural sculpt otherwise
+  const LITE = isTouch ? { cell: 0.034, furLayers: 6 } : { cell: 0.03, furLayers: 10 };
   const GLB = { nar: 'assets/nar.json' }, glbData = {};
   for (const id in GLB) glbData[id] = loadGLB(GLB[id]).then(d => (glbData[id] = d), () => (glbData[id] = null));
   function* dogJob(ci) {
     const id = CHARS[ci].id;
-    if (id in glbData) { while (glbData[id] instanceof Promise) yield; if (glbData[id]) { try { return yield* buildRunnerFromGLB(CHARS[ci], glbData[id]); } catch (e) { console.error(e); } } }
-    return yield* buildRunner(CHARS[ci]);
+    if (id in glbData) { while (glbData[id] instanceof Promise) yield; if (glbData[id]) { try { return yield* buildRunnerFromGLB(CHARS[ci], glbData[id], LITE); } catch (e) { console.error(e); } } }
+    return yield* buildRunner(CHARS[ci], LITE);
   }
   for (const ci of order) jobs.push({ ci, gen: dogJob(ci), done: v => { KV[ci] = v; kartsDone++; setLoad(); onKartReady(); } });
   function prioritize(ci) { const k = jobs.findIndex(j => j.ci === ci); if (k > 1) jobs.splice(1, 0, jobs.splice(k, 1)[0]); }
@@ -98,8 +99,9 @@ import { createMP } from './mp.js';
   // ---------- flow ----------
   function enterMenu() {
     if (MP) MP.setPhase('lobby');
+    keepAwake(false); $('#fsBtn').hidden = true;
     G.sel = sel; G.diff = diff; G.paused = false; G.showcase();
-    $('#menu').hidden = false; $('#hud').hidden = true; $('#pause').hidden = true; $('#result').hidden = true; $('#touch').hidden = true; $('#mute').hidden = false;
+    $('#menu').hidden = false; $('#hud').hidden = true; $('#pause').hidden = true; $('#result').hidden = true; $('#touch').hidden = true; $('#mute').hidden = true;
     updMenu();
   }
   function startRace(grid) {
@@ -109,7 +111,7 @@ import { createMP } from './mp.js';
     G.setupRace(grid ? { grid } : null);
     if (MP) MP.setPhase(grid ? 'race' : 'solo');
     $('#menu').hidden = true; $('#hud').hidden = false; $('#result').hidden = true; $('#pause').hidden = true; $('#touch').hidden = !isTouch; $('#mute').hidden = true;
-    G.inp.touch = isTouch; ui.item(G.player); lastHud = {}; $('.tr').style.visibility = '';
+    G.inp.touch = isTouch; ui.item(G.player); lastHud = {}; $('.tr').style.visibility = ''; keepAwake(true); $('#fsBtn').hidden = true;
   }
   let MP = null;
   function renderOnline() {
@@ -130,13 +132,16 @@ import { createMP } from './mp.js';
   $('#nick').onchange = e => { if (MP) MP.setName(e.target.value); };
   $('#newRoom').onclick = () => { const code = Math.random().toString(36).slice(2, 8); location.hash = code; };
   addEventListener('hashchange', () => { if (MP) { MP.room = (location.hash || '').replace(/^#/, '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'main'; MP.connect(); } });
-  $('#copyLink').onclick = () => { const u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { $('#copyLink').textContent = '복사됨!'; setTimeout(() => ($('#copyLink').textContent = '초대 링크 복사'), 1500); }).catch(() => { $('#roomLink').style.display = 'block'; const r = document.createRange(); r.selectNodeContents($('#roomLink')); const sel2 = getSelection(); sel2.removeAllRanges(); sel2.addRange(r); }); };
+  $('#copyLink').onclick = () => {
+    if (MP && MP.room === 'main') { location.hash = Math.random().toString(36).slice(2, 8); toast('친구 전용 방을 새로 만들었어요'); }
+    const u = location.href;
+    if (navigator.share) { navigator.share({ title: '나르 그랑프리', text: '같이 강아지 레이스 하자! 이 링크로 들어와 🐶', url: u }).catch(() => {}); return; } (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { $('#copyLink').textContent = '복사됨!'; setTimeout(() => ($('#copyLink').textContent = '친구 초대'), 1500); }).catch(() => { $('#roomLink').style.display = 'block'; const r = document.createRange(); r.selectNodeContents($('#roomLink')); const sel2 = getSelection(); sel2.removeAllRanges(); sel2.addRange(r); }); };
   $('#start').onclick = () => startRace();
-  const togglePause = () => { if (!G || (G.state !== 'race' && G.state !== 'countdown')) return; G.paused = !G.paused; $('#pause').hidden = !G.paused; $('#mute').hidden = !G.paused; };
+  const togglePause = () => { if (!G || (G.state !== 'race' && G.state !== 'countdown')) return; G.paused = !G.paused; $('#pause').hidden = !G.paused; $('#mute').hidden = true; };
   $('#pauseBtn').onclick = togglePause; $('#resume').onclick = togglePause;
   $('#restart1').onclick = $('#restart2').onclick = () => { if (G && G.mp) enterMenu(); else startRace(); };
   $('#toMenu1').onclick = $('#toMenu2').onclick = enterMenu;
-  $('#mute').onclick = () => { setMuted(!isMuted()); $('#mute').textContent = isMuted() ? '소리 끔' : '소리 켬'; };
+  $('#mute').onclick = () => { setMuted(!isMuted()); $('#mute').textContent = $('#muteBtn2').textContent = $('#muteM').textContent = isMuted() ? '소리 끔' : '소리 켬'; };
 
   // ---------- input ----------
   const KM = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'drift', ShiftLeft: 'drift', ShiftRight: 'drift', KeyX: 'item', KeyE: 'item', ControlLeft: 'item' };
@@ -152,10 +157,55 @@ import { createMP } from './mp.js';
   addEventListener('keyup', e => { const a = KM[e.code]; if (a && G) G.inp[a] = 0; });
   document.querySelectorAll('.tb').forEach(b => {
     const a = b.dataset.k;
-    const dn = e => { e.preventDefault(); initAudio(); b.classList.add('dn'); if (!G) return; if (a === 'item') G.useItem(); if (a === 'drift') G.press('jump'); G.inp[a] = 1; };
+    const dn = e => { e.preventDefault(); initAudio(); b.classList.add('dn'); try { b.setPointerCapture(e.pointerId); } catch (er) { } if (!G) return; if (a === 'item') G.useItem(); if (a === 'drift') G.press('jump'); G.inp[a] = 1; };
     const up = e => { e.preventDefault(); b.classList.remove('dn'); if (G) G.inp[a] = 0; };
-    b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+    b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
   });
+  // ---------- analog steering pad (left thumb) ----------
+  const pad = $('#steerPad'), ring = $('#ring'), knob = $('#knob');
+  let padId = null, padX0 = 0;
+  const setAxis = v => { if (G) { G.inp.axis = v; G.inp.axisOn = true; } knob.style.transform = `translateX(${v * 44}px)`; };
+  pad.addEventListener('pointerdown', e => {
+    e.preventDefault(); initAudio(); if (tilt.on) return; padId = e.pointerId; padX0 = e.clientX; try { pad.setPointerCapture(e.pointerId); } catch (er) { }
+    const r = pad.getBoundingClientRect(); ring.style.left = Math.max(8, e.clientX - r.left - 75) + 'px'; ring.style.bottom = Math.max(8, r.bottom - e.clientY - 38) + 'px'; $('#padHint').hidden = true; setAxis(0);
+  });
+  pad.addEventListener('pointermove', e => { if (e.pointerId !== padId) return; setAxis(clamp((e.clientX - padX0) / 52, -1, 1)); });
+  const padUp = e => { if (e.pointerId !== padId) return; padId = null; setAxis(0); ring.style.left = ''; ring.style.bottom = ''; };
+  pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
+  // ---------- tilt steering (optional) ----------
+  const tilt = { on: false, zero: 0, raw: 0 };
+  const tiltAngle = e => { const o = (screen.orientation && screen.orientation.angle) || window.orientation || 0; return o === 90 ? e.beta : o === -90 || o === 270 ? -e.beta : e.gamma; };
+  addEventListener('deviceorientation', e => { if (e.gamma == null) return; tilt.raw = tiltAngle(e) || 0; if (tilt.on && G) { G.inp.axis = clamp((tilt.raw - tilt.zero) / 20, -1, 1); G.inp.axisOn = true; knob.style.transform = `translateX(${G.inp.axis * 44}px)`; } });
+  if (isTouch && 'DeviceOrientationEvent' in window) $('#tiltBtn').hidden = false;
+  $('#tiltBtn').onclick = async () => {
+    if (!tilt.on && typeof DeviceOrientationEvent.requestPermission === 'function') { try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { toast('기울기 센서 권한이 없어서 드래그 조향을 써요'); return; } } catch (er) { toast('기울기 센서를 쓸 수 없어요'); return; } }
+    tilt.on = !tilt.on; tilt.zero = tilt.raw; if (G) { G.inp.axis = 0; }
+    $('#tiltBtn').textContent = tilt.on ? '조향: 기울기' : '조향: 드래그'; $('#padHint').textContent = tilt.on ? '폰을 기울여서 조향' : '엄지로 좌우로 끌어서 조향'; $('#padHint').hidden = false;
+    toast(tilt.on ? '지금 각도를 가운데로 잡았어요' : '드래그 조향으로 바꿨어요');
+  };
+  // ---------- fullscreen, wake lock, toast, pause on background ----------
+  let toastT = null;
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2200); }
+  const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && isTouch;
+  const goFS = async () => { const d = document.documentElement; try { if (document.fullscreenElement || document.webkitFullscreenElement) { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; } await (d.requestFullscreen || d.webkitRequestFullscreen).call(d); try { await screen.orientation.lock('landscape'); } catch (er) { } } catch (er) { toast('이 브라우저는 전체화면을 지원하지 않아요'); } };
+  if (fsOk) { $('#fsM').hidden = false; $('#fsBtn2').hidden = false; }
+  $('#fsM').onclick = goFS;
+  $('#muteM').onclick = () => { setMuted(!isMuted()); $('#muteM').textContent = $('#mute').textContent = $('#muteBtn2').textContent = isMuted() ? '소리 끔' : '소리 켬'; };
+  $('#fsBtn').onclick = goFS; $('#fsBtn2').onclick = goFS;
+  let wake = null;
+  const keepAwake = async on => { try { if (on && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => (wake = null)); } else if (!on && wake) { await wake.release(); wake = null; } } catch (er) { } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G && !G.mp && (G.state === 'race' || G.state === 'countdown') && !G.paused) togglePause(); } else if (G && G.state !== 'menu') keepAwake(true); });
+  $('#muteBtn2').onclick = () => { setMuted(!isMuted()); $('#muteBtn2').textContent = $('#mute').textContent = $('#muteM').textContent = isMuted() ? '소리 끔' : '소리 켬'; };
+  // ---------- adaptive quality: drop a level if the phone can't keep up ----------
+  const perf = { t: 0, n: 0, acc: 0, cool: 0 };
+  function watchPerf(rawDt) {
+    if (!G || G.state !== 'race' || G.paused) { perf.t = 0; perf.n = 0; perf.acc = 0; return; }
+    perf.cool = Math.max(0, perf.cool - rawDt); if (perf.cool > 0) return;
+    perf.t += rawDt; perf.n++; perf.acc += rawDt;
+    if (perf.t > 4) { const fps = perf.n / perf.acc; perf.t = perf.n = perf.acc = 0;
+      if (fps < 38 && qual !== 'low') { qual = qual === 'high' ? 'mid' : 'low'; R.setQuality(qual); applyQuality(); save(); perf.cool = 3; toast(`부드럽게 돌아가도록 그래픽을 '${QUALITY[qual].n}'으로 낮췄어요`); } }
+  }
 
   // ---------- HUD ----------
   const mini = $('#mini'), mg = mini.getContext('2d');
@@ -216,7 +266,7 @@ import { createMP } from './mp.js';
   let last = performance.now(), t = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    const rawDt = Math.min((now - last) / 1000, 0.25), dt = Math.min(rawDt, 0.05); last = now; watchPerf(rawDt);
     if (!worldDone || !KV[sel]) { runJobs(45); if (worldDone && KV[sel] && !G) boot(); return; }
     if (jobs.length) runJobs(G && G.state !== 'menu' ? 4 : 28);
     if (!G) boot();
