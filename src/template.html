@@ -1,0 +1,191 @@
+<meta charset="utf-8">
+<title>나르 그랑프리</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a bright toy-box kart race starring a senior pug
+   IDEA a dog-park grand prix that runs through Nar's world: stadium, park, hill, town, river, Nar's giant bedroom, lake
+   PICTURE the live 3D race itself, full screen; menu shows the chosen dog's kart on a podium by the pit lane
+   COLOUR mustard #f2b630, mint #35d6a0, ink #241b2f, white, pink accent #ff6f91
+   TYPE Jua for everything
+   LAYOUT full-screen canvas; HUD in corners; menu: title top, preview middle, roster panel bottom */
+:root{color-scheme:light;--mus:#f2b630;--mint:#35d6a0;--ink:#241b2f;--pink:#ff6f91;--paper:#fffaf0}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#9fc8e2;color:var(--ink);font-family:Jua,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:disabled{opacity:.55;cursor:wait}
+.ov{position:fixed;inset:0;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#load{display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#fff4d6,#f2b630 70%);z-index:20}
+#load .box{text-align:center;width:min(420px,100%)}
+#load h1{margin:0;font-family:'Black Han Sans',Jua,sans-serif;font-style:italic;font-weight:400;font-size:clamp(44px,9vw,80px);line-height:1;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink)}
+#load p{margin:14px 0 10px;font-size:18px}
+.prog{height:16px;border:3px solid var(--ink);border-radius:10px;background:#fffaf0;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--mint);transition:width .2s}
+#menu{display:grid;grid-template-rows:auto 1fr auto;pointer-events:none}
+#menu>*{pointer-events:auto}
+.brand h1{margin:0;font-family:'Black Han Sans',Jua,sans-serif;font-style:italic;font-weight:400;font-size:clamp(40px,7vw,76px);line-height:1;letter-spacing:-.02em;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink)}
+.brand p{margin:8px 0 0;font-size:clamp(16px,2.2vw,20px);background:var(--mus);display:inline-block;padding:4px 12px;border-radius:999px;border:2px solid var(--ink)}
+.panel{background:rgba(255,250,240,.94);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);padding:14px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;max-width:1100px;width:100%;justify-self:center}
+.roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:center}
+.dog{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s}
+.dog:hover{transform:translateY(-2px)}
+.dog.on{background:var(--mus);box-shadow:0 4px 0 var(--ink);transform:translateY(-3px)}
+.dog .face{width:38px;height:38px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:18px;color:#fff;-webkit-text-stroke:1px var(--ink)}
+.dog b{font-weight:400;font-size:17px;line-height:1.1}
+.dog small{font-size:13px;opacity:.75;line-height:1.1}
+.info{display:flex;flex-direction:column;gap:8px}
+.info h2{margin:0;font-weight:400;font-size:28px;line-height:1.05}
+.info h2 span{font-size:16px;opacity:.7;margin-left:6px}
+.info p{margin:0;font-size:15px;line-height:1.35}
+.stats{display:grid;gap:8px}
+.stat{display:grid;grid-template-columns:3.2em 1fr;align-items:center;gap:8px;font-size:14px}
+.bar{height:10px;border-radius:6px;background:#eadfc8;border:2px solid var(--ink);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mint)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px}
+.seg{background:#fff;border:2px solid var(--ink);border-radius:10px;padding:5px 11px;font-size:15px}
+.seg.on{background:var(--ink);color:#fff}
+.go{background:var(--pink);color:#fff;border:3px solid var(--ink);border-radius:16px;font-size:26px;padding:10px 16px;box-shadow:0 5px 0 var(--ink);-webkit-text-stroke:1px var(--ink);margin-top:auto}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.hint{font-size:13px;opacity:.7;line-height:1.4}
+.online{border:2px solid var(--ink);border-radius:14px;padding:8px 10px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.onhead{justify-content:space-between;font-size:15px}
+#onStatus{font-size:13px;opacity:.75}
+.onlist{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:2px solid var(--ink);border-radius:999px;padding:2px 9px 2px 4px;font-size:13px;background:var(--paper)}
+.chip i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);display:inline-block}
+.chip.me{background:var(--mus)}
+#nick{flex:1;min-width:90px;font:inherit;font-size:16px;border:2px solid var(--ink);border-radius:10px;padding:4px 8px}
+#roomLink{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.solo{align-self:center}
+#hud{pointer-events:none}
+.lap{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:10px}
+.posbox{background:linear-gradient(100deg,rgba(18,14,28,.86) 0 86%,rgba(18,14,28,0) 86%);color:#fff;padding:8px 40px 10px 14px;border-left:6px solid var(--mus);font-family:'Black Han Sans',Jua,sans-serif;min-width:190px}
+#pos{display:flex;align-items:flex-end;gap:6px;line-height:.9}
+#pos b{font-weight:400;font-size:68px;font-style:italic;color:var(--mus);text-shadow:3px 3px 0 rgba(0,0,0,.35)}
+#pos span{font-size:22px;line-height:1;padding-bottom:6px}
+#pos i{font-style:normal;font-size:16px;opacity:.7}
+.laprow{display:flex;justify-content:space-between;gap:14px;font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.laprow.sub{font-size:14px;opacity:.7}
+#mini{width:150px;height:150px;background:radial-gradient(circle,rgba(18,14,28,.55),rgba(18,14,28,.75));border:2px solid rgba(255,255,255,.35);border-radius:50%}
+.tr{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start}
+#item{width:84px;height:84px;border-radius:20px;background:rgba(255,250,240,.92);border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);display:grid;place-items:center;position:relative}
+#item svg{width:58px;height:58px}
+#item .cnt{position:absolute;right:-6px;bottom:-6px;background:var(--pink);color:#fff;border:2px solid var(--ink);border-radius:999px;font-size:15px;padding:0 7px}
+#itemName{position:absolute;top:92px;right:0;white-space:nowrap;font-size:15px;color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke fill}
+#pauseBtn{pointer-events:auto;width:44px;height:44px;border-radius:12px;background:rgba(255,250,240,.92);border:3px solid var(--ink);font-size:18px}
+#speedo{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));width:200px;height:200px;pointer-events:none}
+#msg{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:'Black Han Sans',Jua,sans-serif;font-style:italic;font-size:clamp(48px,10vw,110px);color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink),0 0 30px rgba(242,182,48,.6);line-height:1;transition:opacity .2s}
+#msg.small{font-size:clamp(30px,5vw,48px)}
+#touch{position:fixed;inset:auto 0 0 0;padding:0 max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#touch .grp{display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
+.tb{width:74px;height:74px;border-radius:50%;background:rgba(255,250,240,.82);border:3px solid var(--ink);font-size:24px;box-shadow:0 4px 0 var(--ink);touch-action:none}
+.tb.big{width:88px;height:88px;background:rgba(242,182,48,.92)}
+.tb.it{background:rgba(255,111,145,.9);color:#fff}
+.touch #speedo{bottom:auto;top:calc(max(14px,env(safe-area-inset-top)) + 96px);right:max(8px,env(safe-area-inset-right));width:118px;height:118px}
+.tb.dn{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--paper);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);padding:20px}
+.card h2{margin:0 0 4px;font-weight:400;font-size:36px;line-height:1.05}
+.card p{margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:17px}
+td{padding:6px 6px;border-top:2px solid #eadfc8}
+td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.me td{background:var(--mus)}
+.btns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.btns button{flex:1;min-width:120px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px;font-size:19px;box-shadow:0 4px 0 var(--ink)}
+.btns button.p{background:var(--pink);color:#fff}
+#mute{pointer-events:auto;position:fixed;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));height:40px;padding:0 10px;white-space:nowrap;z-index:5;border-radius:12px;background:rgba(255,250,240,.92);border:3px solid var(--ink);font-size:14px}
+@media (min-width:900px) and (min-aspect-ratio:5/4){
+ #menu{grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto 1fr;column-gap:20px}
+ #menu .brand{grid-column:1;grid-row:1}
+ #menu>div:nth-child(2){display:none}
+ #menu .panel{grid-column:2;grid-row:1/3;align-self:center;grid-template-columns:minmax(0,1fr);max-height:100%;overflow:auto}
+ .roster{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .dog .face{width:32px;height:32px;font-size:15px}
+ .dog b{font-size:15px}
+}
+@media (max-width:760px){
+ .panel{grid-template-columns:minmax(0,1fr);gap:10px;padding:10px}
+ .info p,.hint:not(#roomLink){display:none}
+ #roomLink{display:none}
+ .info h2{font-size:22px}
+ .info{gap:6px}
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .stat{grid-template-columns:auto minmax(0,1fr);gap:4px;font-size:12px}
+ .seg{padding:4px 9px;font-size:14px}
+ .dog{padding:5px 4px 4px}
+ .dog .face{width:30px;height:30px;font-size:14px}
+ .dog b{font-size:15px}.dog small{font-size:12px}
+ .go{font-size:22px;padding:8px}
+ #mini{width:96px;height:96px}
+ #pos b{font-size:48px}
+ .posbox{min-width:150px;padding:6px 30px 8px 10px}
+ .laprow{font-size:14px}
+ #item{width:68px;height:68px}#item svg{width:46px;height:46px}#itemName{top:76px}
+}
+@media (max-height:560px){.info p,.hint,.brand p{display:none}.panel{padding:8px;gap:8px}.dog{padding:4px}.dog .face{display:none}.stat{display:none}}
+</style>
+
+<canvas id="c"></canvas>
+
+<div id="load" class="ov"><div class="box"><h1>나르 그랑프리</h1><p id="loadTxt">준비 중</p><div class="prog"><i id="loadBar"></i></div></div></div>
+
+<div id="menu" class="ov" hidden>
+ <div class="brand"><h1>나르 그랑프리</h1><p>퍼그 나르와 친구들의 멍멍 달리기 레이스</p></div>
+ <div></div>
+ <div class="panel">
+  <div class="roster" id="roster"></div>
+  <div class="info">
+   <h2 id="iName">나르<span>퍼그</span></h2>
+   <p id="iDesc"></p>
+   <div class="stats"><div class="stat">속도<div class="bar"><i id="sSpd"></i></div></div>
+   <div class="stat">가속<div class="bar"><i id="sAcc"></i></div></div>
+   <div class="stat">핸들링<div class="bar"><i id="sHdl"></i></div></div></div>
+   <div class="row">난이도 <span class="row" id="diff"></span></div>
+   <div class="row">그래픽 <span class="row" id="qual"></span></div>
+   <div class="online" id="online">
+    <div class="row onhead"><b>온라인</b><span id="onStatus">연결 중…</span></div>
+    <div class="onlist" id="onList"></div>
+    <div class="row"><input id="nick" maxlength="12" autocomplete="off" aria-label="닉네임"><button class="seg" id="newRoom">새 방</button><button class="seg" id="copyLink">초대 링크 복사</button></div>
+    <div class="hint" id="roomLink"></div>
+   </div>
+   <button class="go" id="start" disabled>준비 중…</button>
+   <button class="seg solo" id="solo" hidden>혼자 연습하기</button>
+   <div class="hint">←→ 조향 · ↑ 가속 · ↓ 브레이크 · Space 점프(누른 채 꺾으면 슬라이드) · X 아이템 · Esc 일시정지</div>
+  </div>
+ </div>
+</div>
+
+<div id="hud" class="ov" hidden>
+ <div class="lap">
+  <div class="posbox"><div id="pos"><b>8</b><span>위<br><i>/ 8</i></span></div>
+   <div class="laprow"><span id="lapTxt">LAP 1/3</span><span id="timeTxt">0:00.00</span></div>
+   <div class="laprow sub"><span>BEST</span><span id="bestTxt">--:--.--</span></div>
+   <div class="laprow sub"><span>간식</span><span id="treatTxt">0 / 10</span></div></div>
+  <canvas id="mini" width="280" height="280"></canvas>
+ </div>
+ <div class="tr"><div id="item"></div><button id="pauseBtn" aria-label="일시정지">Ⅱ</button><div id="itemName"></div></div>
+ <canvas id="speedo" width="400" height="400"></canvas>
+ <div id="msg"></div>
+</div>
+
+<div id="touch" hidden>
+ <div class="grp"><button class="tb" data-k="left" aria-label="왼쪽">◀</button><button class="tb" data-k="right" aria-label="오른쪽">▶</button></div>
+ <div class="grp"><button class="tb" data-k="brake" aria-label="브레이크">■</button><button class="tb it" data-k="item">템</button><button class="tb big" data-k="drift">점프</button></div>
+</div>
+
+<div id="pause" class="ov" hidden style="background:rgba(36,27,47,.35)">
+ <div class="card"><h2>잠깐 쉬어요</h2><p>나르가 물 한 모금 마시는 중</p>
+  <div class="btns"><button class="p" id="resume">계속하기</button><button id="restart1">다시 시작</button><button id="toMenu1">캐릭터 선택</button></div></div>
+</div>
+
+<div id="result" class="ov" hidden style="background:rgba(36,27,47,.35)">
+ <div class="card"><h2 id="rTitle">결과</h2><p id="rSub"></p>
+  <div style="overflow-x:auto"><table id="rTable"></table></div>
+  <div class="btns"><button class="p" id="restart2">한 판 더!</button><button id="toMenu2">캐릭터 선택</button></div></div>
+</div>
+<button id="mute" aria-label="소리" hidden>소리 켬</button>
+<!--SCRIPT-->
