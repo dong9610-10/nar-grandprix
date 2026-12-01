@@ -5,22 +5,23 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { furSkinned, skinWeights } from './runner.js';
 import { clamp } from './util.js';
 
-export async function loadGLB(url) {
-  const gltf = await new GLTFLoader().loadAsync(url);
+export async function loadGLB(url, texUrl) {
+  const [gltf, tex] = await Promise.all([new GLTFLoader().loadAsync(url), texUrl ? new THREE.TextureLoader().loadAsync(texUrl) : null]);
+  if (tex) { tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; }
   let mesh = null; gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });
   if (!mesh) throw new Error('no mesh');
   const g0 = mesh.geometry, g = new THREE.BufferGeometry();
   for (const k in g0.attributes) { const a = g0.attributes[k]; const flat = a.isInterleavedBufferAttribute ? a.clone() : a; const arr = new Float32Array(flat.count * flat.itemSize); for (let i = 0; i < flat.count; i++) for (let c = 0; c < flat.itemSize; c++) arr[i * flat.itemSize + c] = flat.getComponent ? flat.getComponent(i, c) : flat.array[i * flat.itemSize + c]; g.setAttribute(k, new THREE.BufferAttribute(arr, flat.itemSize)); }
   g.setIndex(g0.index ? new THREE.BufferAttribute(new Uint32Array(g0.index.array), 1) : null); g.applyMatrix4(mesh.matrixWorld);
-  return { geo: g, map: mesh.material.map || null };
+  return { geo: g, map: tex || mesh.material.map || null };
 }
 
-const HEIGHT = 2.37; // head-top height in rig units, matches the procedural Nar
+const HEIGHT0 = 2.37; // default head-top height in rig units, matches the procedural Nar
 function* run(gen) { let r; while (!(r = gen.next()).done) yield; return r.value; }
 
 export function* buildRunnerFromGLB(c, src, opt = {}) {
-  const geo = src.geo.clone(), P = geo.attributes.position, n = P.count;
+  const geo = src.geo.clone(), P = geo.attributes.position, n = P.count, baked = !!geo.attributes._fur, HEIGHT = c.glbH || HEIGHT0;
   if (!geo.attributes.normal) geo.computeVertexNormals();
   // --- normalise: feet on y=0, head towards +z, fixed height ---
   geo.computeBoundingBox(); let bb = geo.boundingBox;
@@ -31,7 +32,7 @@ export function* buildRunnerFromGLB(c, src, opt = {}) {
   const ys = []; for (let i = 0; i < n; i++) ys.push(P.getY(i)); ys.sort((a, b) => a - b);
   const yTopCut = ys[Math.floor(n * 0.92)];
   let hx = 0, hz = 0, hc = 0; for (let i = 0; i < n; i++) if (P.getY(i) > yTopCut) { hx += P.getX(i); hz += P.getZ(i); hc++; }
-  geo.rotateY(-Math.atan2(hx / hc, hz / hc));
+  if (!baked) geo.rotateY(-Math.atan2(hx / hc, hz / hc)); // baked assets already face +z
   const s = HEIGHT / H0; geo.scale(s, s, s);
   geo.computeBoundingBox(); bb = geo.boundingBox; const Ht = bb.max.y, Lz = bb.max.z - bb.min.z;
   yield;
@@ -53,7 +54,7 @@ export function* buildRunnerFromGLB(c, src, opt = {}) {
 
   // --- body band between the legs: belly and back heights ---
   let yBot = 1e9, yTop = -1e9, wMax = 0;
-  for (let i = 0; i < n; i += 2) { const z = P.getZ(i); if (Math.abs(z - (zf + zh) / 2) < bodyL * 0.15) { const y = P.getY(i); if (Math.abs(P.getX(i)) < 0.15 * HEIGHT) { if (y > Ht * 0.1) yBot = Math.min(yBot, y > Ht * 0.18 ? y : 1e9); yTop = Math.max(yTop, y); } wMax = Math.max(wMax, Math.abs(P.getX(i))); } }
+  for (let i = 0; i < n; i += 2) { const z = P.getZ(i); if (Math.abs(z - (zf + zh) / 2) < bodyL * 0.15) { const y = P.getY(i); if (Math.abs(P.getX(i)) < 0.12 * HEIGHT) { if (y > Ht * 0.08) yBot = Math.min(yBot, y); yTop = Math.max(yTop, y); } wMax = Math.max(wMax, Math.abs(P.getX(i))); } }
   if (yBot > 1e8) yBot = Ht * 0.3;
   const Yb = (yBot + yTop) / 2, bodyR = Math.max((yTop - yBot) / 2, 0.2), legLen = yBot;
   // --- head: vertices in front of the shoulders and above the back line ---
@@ -69,7 +70,8 @@ export function* buildRunnerFromGLB(c, src, opt = {}) {
   // --- ears: outermost head vertices in the upper half ---
   const ears = [-1, 1].map(sd => { let best = null, bx = 0, sum = [0, 0, 0], cnt = 0; for (let i = 0; i < n; i++) { const x = P.getX(i) * sd, y = P.getY(i), z = P.getZ(i); if (z > zf && y > headC[1] && x > (h1[0] - h0[0]) * 0.28) { sum[0] += P.getX(i); sum[1] += y; sum[2] += z; cnt++; if (x > bx) { bx = x; best = [P.getX(i), y, z]; } } }
     const base = cnt ? [sum[0] / cnt * 0.75, sum[1] / cnt, sum[2] / cnt] : [sd * headR * 0.6, headC[1] + headR * 0.6, headC[2]];
-    return { s: sd, base, tip: best || [sd * headR, headC[1], headC[2]], r: headR * 0.3, sign: 1, kind: 'fold' }; });
+    const kind = c.earKind || 'fold';
+    return { s: sd, base, tip: best || [sd * headR, headC[1], headC[2]], r: headR * (kind === 'prick' ? 0.34 : 0.3), sign: kind === 'prick' ? -1 : 1, kind }; });
   yield;
 
   // --- skeleton (same names as the procedural rig) ---
@@ -91,11 +93,11 @@ export function* buildRunnerFromGLB(c, src, opt = {}) {
   ears.forEach((e, i) => seg(earB[i], e.base, e.tip, e.r));
   FR.forEach((f, i) => { seg(legs.sh[i], [f.S[0], f.S[1] + bodyR * 0.2, f.S[2]], f.E, legR * 1.3); seg(legs.el[i], f.E, f.W, legR); seg(legs.wr[i], f.W, f.tip, legR); });
   HD.forEach((f, i) => { seg(legs.th[i], f.S, f.E, legR * 1.6); seg(legs.kn[i], f.E, f.W, legR); seg(legs.ho[i], f.W, f.tip, legR); });
-  seg(t1, t0, tc, 0.12); seg(t2, tc, tEnd, 0.12);
+  if (!c.noTail) { seg(t1, t0, tc, 0.12); seg(t2, tc, tEnd, 0.12); }
   yield* skinWeights(geo, segs);
   // colour (white so the texture shows through) and fur length, shorter on the face
   const col = new Float32Array(n * 3).fill(1), fur = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const z = P.getZ(i), y = P.getY(i); const face = clamp((z - (headC[2] + headR * 0.1)) / (headR * 0.5), 0, 1) * (y > headC[1] - headR ? 1 : 0); fur[i] = 1 - face * 0.8; }
+  for (let i = 0; i < n; i++) { const z = P.getZ(i), y = P.getY(i); const face = clamp((z - (headC[2] + headR * 0.1)) / (headR * 0.5), 0, 1) * (y > headC[1] - headR ? 1 : 0); fur[i] = (1 - face * 0.8) * (baked ? geo.attributes._fur.getX(i) : 1); }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('fur', new THREE.BufferAttribute(fur, 1));
   geo.computeBoundingSphere();
 
@@ -103,7 +105,8 @@ export function* buildRunnerFromGLB(c, src, opt = {}) {
   const mat = new THREE.MeshPhysicalMaterial({ map: src.map, roughness: 0.86, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(c.sheen).multiplyScalar(0.5), envMapIntensity: 0.6 });
   const solid = new THREE.SkinnedMesh(geo, mat); solid.add(root); solid.updateMatrixWorld(true); solid.bind(skeleton);
   solid.castShadow = solid.receiveShadow = true; solid.frustumCulled = false;
-  const furM = furSkinned(geo, { len: 0.022, den: 95, layers: opt.furLayers || 10, fade: 24, map: src.map });
+  const gf = c.gfur || { len: 0.022, den: 95 };
+  const furM = furSkinned(geo, { len: gf.len, den: gf.den, layers: opt.furLayers || 10, fade: 24, map: src.map });
   furM.bind(skeleton, solid.bindMatrix);
   const group = new THREE.Group(); group.rotation.order = 'YXZ'; group.add(solid, furM); group.scale.setScalar(1.5);
   const pl = (b, tip) => { const bp = b.userData.pos; return new THREE.Vector3(tip[0] - bp[0], tip[1] - bp[1], tip[2] - bp[2]); };

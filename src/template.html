@@ -33,7 +33,7 @@ button:disabled{opacity:.55;cursor:wait}
 .brand h1{margin:0;font-family:'Black Han Sans',Jua,sans-serif;font-style:italic;font-weight:400;font-size:clamp(40px,7vw,76px);line-height:1;letter-spacing:-.02em;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink)}
 .brand p{margin:8px 0 0;font-size:clamp(16px,2.2vw,20px);background:var(--mus);display:inline-block;padding:4px 12px;border-radius:999px;border:2px solid var(--ink)}
 .panel{background:rgba(255,250,240,.94);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);padding:14px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;max-width:1100px;width:100%;justify-self:center}
-.roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:center}
+.roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;align-content:center}
 .dog{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s}
 .dog:hover{transform:translateY(-2px)}
 .dog.on{background:var(--mus);box-shadow:0 4px 0 var(--ink);transform:translateY(-3px)}
@@ -107,6 +107,7 @@ button:disabled{opacity:.55;cursor:wait}
 #toast{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(36,27,47,.88);color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;z-index:30;pointer-events:none;white-space:nowrap}
 .opts button{font-size:15px;padding:8px}
 .tb.dn{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.cred{margin:8px 0 14px;padding-left:18px;font-size:13px;line-height:1.55}.cred a{color:#7c4ddb}
 .card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--paper);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);padding:20px}
 .card h2{margin:0 0 4px;font-weight:400;font-size:36px;line-height:1.05}
 .card p{margin:0 0 12px}
@@ -123,7 +124,7 @@ tr.me td{background:var(--mus)}
  #menu .brand{grid-column:1;grid-row:1}
  #menu>div:nth-child(2){display:none}
  #menu .panel{grid-column:2;grid-row:1/3;align-self:center;grid-template-columns:minmax(0,1fr);max-height:100%;overflow:auto}
- .roster{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .roster{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
  .dog .face{width:32px;height:32px;font-size:15px}
  .dog b{font-size:15px}
 }
@@ -183,7 +184,7 @@ tr.me td{background:var(--mus)}
    <div class="stat">핸들링<div class="bar"><i id="sHdl"></i></div></div></div>
    <div class="row">난이도 <span class="row" id="diff"></span></div>
    <div class="row">그래픽 <span class="row" id="qual"></span></div>
-   <div class="row setrow">설정 <button class="seg" id="muteM">소리 켬</button><button class="seg" id="fsM" hidden>전체화면</button></div>
+   <div class="row setrow">설정 <button class="seg" id="muteM">소리 켬</button><button class="seg" id="fsM" hidden>전체화면</button><button class="seg" id="credM">모델 출처</button></div>
    <div class="online" id="online">
     <div class="row onhead"><b>온라인</b><span id="onStatus">연결 중…</span></div>
     <div class="onlist" id="onList"></div>
@@ -221,7 +222,7 @@ tr.me td{background:var(--mus)}
 <div id="pause" class="ov" hidden style="background:rgba(36,27,47,.35)">
  <div class="card"><h2>잠깐 쉬어요</h2><p>나르가 물 한 모금 마시는 중</p>
   <div class="btns"><button class="p" id="resume">계속하기</button><button id="restart1">다시 시작</button><button id="toMenu1">캐릭터 선택</button></div>
-  <div class="btns opts"><button id="tiltBtn" hidden>조향: 드래그</button><button id="assistBtn" hidden>조향 보조: 켬</button><button id="fsBtn2" hidden>전체화면</button><button id="muteBtn2">소리 켬</button></div></div>
+  <div class="btns opts"><button id="tiltBtn" hidden>조향: 드래그</button><button id="assistBtn" hidden>조향 보조: 켬</button><button id="fsBtn2" hidden>전체화면</button><button id="muteBtn2">소리 켬</button><button id="credBtn2">모델 출처</button></div></div>
 </div>
 
 <div id="result" class="ov" hidden style="background:rgba(36,27,47,.35)">
@@ -231,6 +232,11 @@ tr.me td{background:var(--mus)}
 </div>
 <button id="mute" aria-label="소리" hidden>소리 켬</button>
 <button id="fsBtn" hidden>전체화면</button>
+<div id="credits" class="ov" hidden style="background:rgba(36,27,47,.45)">
+ <div class="card"><h2>3D 모델 출처</h2><p>나르는 사진으로 만든 모델이고, 다른 강아지들은 아래 무료 공개(CC BY 4.0) 모델을 게임에 맞게 다시 칠하고 체형을 바꿔 사용했어요. 원작자분들께 감사드려요!</p>
+  <ul class="cred"><li><b>보리·콩이·다운</b> — <a href="https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474" target="_blank" rel="noopener">“Animated Dog, Shiba Inu”</a> by quander · CC BY 4.0 · 색·체형 변형</li><li><b>초코</b> — <a href="https://sketchfab.com/3d-models/dog-dachshund-tacsko-046f4d21810e4bf68feabe393a6b83cf" target="_blank" rel="noopener">“Dog Dachshund -Tacskó”</a> by PAndras · CC BY 4.0 · 색·체형 변형</li><li><b>까미</b> — <a href="https://sketchfab.com/3d-models/retriever-6ff3ec85501e444db8d0161c0dcfaedb" target="_blank" rel="noopener">“Retriever”</a> by FainoDS · CC BY 4.0 · 색·체형 변형</li><li><b>해피</b> — <a href="https://sketchfab.com/3d-models/fleegle-the-beagle-fa387247575344d8af81c6932ae80887" target="_blank" rel="noopener">“fleegle the Beagle”</a> by nyan cat · CC BY 4.0 · 색·체형 변형</li><li><b>점박이</b> — <a href="https://sketchfab.com/3d-models/terrier-54e67354447b41caa943c7ebd66b9732" target="_blank" rel="noopener">“Terrier”</a> by InaweofGod · CC BY 4.0 · 색·체형 변형</li><li><b>구름</b> — <a href="https://sketchfab.com/3d-models/jack-russell-45f1bbf15b67488fba6bea6822d8a7c3" target="_blank" rel="noopener">“Jack Russell”</a> by FainoDS · CC BY 4.0 · 색·체형 변형</li></ul>
+  <div class="btns"><button class="p" id="credClose">닫기</button></div></div>
+</div>
 <div id="toast" hidden></div>
 <div id="rotate" class="ov" hidden><div class="rbox"><div class="phone"></div><h2>폰을 가로로 돌려주세요</h2><p>가로 화면에서 조작이 훨씬 편해요</p><button class="seg" id="rotateSkip">세로로 계속하기</button></div></div>
 <!--SCRIPT-->

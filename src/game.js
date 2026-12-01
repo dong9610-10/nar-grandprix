@@ -27,7 +27,7 @@ function rollItem(r) {
 export function createGame(R, W, KV, ui) {
   const scene = R.scene, camera = R.camera;
   const AG = buildAgility(scene, W);
-  const PITCH = { nar: 0.95, bori: 1.1, kong: 1.15, choco: 1.0, gureum: 1.35, jeom: 0.9, kkami: 0.78, happy: 1.0 };
+  const PITCH = { nar: 0.95, bori: 1.1, kong: 1.15, daun: 1.08, choco: 1.0, gureum: 1.35, jeom: 0.9, kkami: 0.78, happy: 1.0 };
   const surfaceOf = k => !k.onRoad ? 'grass' : ({ 3: 'brick', 4: 'planks', 5: 'mat' })[T.ZONE[k.idx]] || 'asphalt';
   // ---------- particles ----------
   function pointsSys(max, size, additive, texDraw) {
@@ -100,7 +100,7 @@ export function createGame(R, W, KV, ui) {
     G.karts.forEach(k => { k.v.root.visible = false; k.v.label.visible = false; });
     G.karts = []; G.mp = cfg || null;
     let grid = cfg && cfg.grid;
-    if (!grid) { const order = []; for (let i = 0; i < 8; i++) if (i !== G.sel) order.push(i); order.splice(5, 0, G.sel); grid = order.map(ci => ({ ci, kind: ci === G.sel ? 'player' : 'ai' })); }
+    if (!grid) { const others = []; for (let i = 0; i < CHARS.length; i++) if (i !== G.sel) others.push(i); for (let i = others.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [others[i], others[j]] = [others[j], others[i]]; } const order = others.slice(0, 7); order.splice(5, 0, G.sel); grid = order.map(ci => ({ ci, kind: ci === G.sel ? 'player' : 'ai' })); }
     grid.forEach((gEnt, gi) => {
       const ci = gEnt.ci, k = newKart(ci, gEnt.kind === 'player'); const back = 10 + gi * 7.5, lat = gi % 2 ? 4.5 : -4.5, fi = N - back / SEG;
       k.remote = gEnt.kind === 'remote'; k.key = gEnt.key || 'b:' + ci; k.name = gEnt.name || '';

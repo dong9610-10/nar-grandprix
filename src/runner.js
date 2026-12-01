@@ -13,6 +13,7 @@ const BODY = {
   nar: { L: 0.6, bl: 0.86, bw: 1.15, hs: 1.02 },
   bori: { L: 0.84, bl: 1.0, bw: 0.95, hs: 0.95 },
   kong: { L: 0.44, bl: 1.15, bw: 1.05, hs: 1.0 },
+  daun: { L: 0.44, bl: 1.15, bw: 1.05, hs: 1.0 },
   choco: { L: 0.42, bl: 1.42, bw: 0.85, hs: 0.9 },
   gureum: { L: 0.7, bl: 0.95, bw: 1.05, hs: 1.04 },
   jeom: { L: 1.0, bl: 1.1, bw: 0.9, hs: 0.9 },
@@ -287,6 +288,7 @@ export function furSkinned(geo, { len, den, layers = 10, fade = 30, map = null }
 
 // ---------- build ----------
 export function* buildRunner(c, opt = {}) {
+  if (c.id === 'daun') c = { ...c, id: 'kong', real: c }; // procedural fallback: corgi body, own colours
   const A = anatomy(c), P = [];
   const tail = addBody(c, P, A);
   const head = addHead(c, P, A);
@@ -361,7 +363,7 @@ export function* buildRunner(c, opt = {}) {
   group.add(solid, fur); group.scale.setScalar(DOG_SCALE);
   const pawLocal = (b, tip) => { const bp = b.userData.pos; return new THREE.Vector3(tip[0] - bp[0], tip[1] - bp[1], tip[2] - bp[2]); };
   const rig = {
-    c, A, root: group, solid, fur, bones, legs, ears: earB, earInfo: head.ears, tail: [t1, t2],
+    c: c.real || c, A, root: group, solid, fur, bones, legs, ears: earB, earInfo: head.ears, tail: [t1, t2],
     paws: [...A.front.map((f, i) => ({ b: legs.wr[i], p: pawLocal(legs.wr[i], f.P) })), ...A.hind.map((f, i) => ({ b: legs.ho[i], p: pawLocal(legs.ho[i], f.P) }))],
     st: { phase: Math.random(), mov: 0, gal: 0, dr: 0, air: 0, cel: 0, rdy: 0, ear: head.ears.map(() => ({ a: 0, v: 0 })), lean: 0, lastY: 0, contact: [0, 0, 0, 0] },
   };

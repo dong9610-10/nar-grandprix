@@ -1,2 +1,4 @@
 node_modules/
 assets/raw/
+tools/out/
+tools/bake.bundle.js

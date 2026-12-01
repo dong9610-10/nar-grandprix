@@ -19,7 +19,7 @@ import { createMP } from './mp.js';
   try { saved = JSON.parse(localStorage.getItem('nargp2') || '{}'); } catch (e) { }
   const hot = window.claude?.hot?.data;
   if (hot && typeof hot === 'object') saved = { ...saved, ...hot };
-  let sel = saved.sel >= 0 && saved.sel < 8 ? saved.sel : 0, diff = DIFF[saved.diff] ? saved.diff : 'normal', qual = QUALITY[saved.q] ? saved.q : isTouch ? 'mid' : 'high';
+  let sel = saved.sel >= 0 && saved.sel < CHARS.length ? saved.sel : 0, diff = DIFF[saved.diff] ? saved.diff : 'normal', qual = QUALITY[saved.q] ? saved.q : isTouch ? 'mid' : 'high';
   const save = () => { try { localStorage.setItem('nargp2', JSON.stringify({ sel, diff, q: qual })); } catch (e) { } };
   window.claude?.hot?.snapshot?.(() => ({ sel, diff, q: qual }));
 
@@ -30,15 +30,15 @@ import { createMP } from './mp.js';
   // ---------- job scheduler (time-sliced generators) ----------
   const jobs = [];
   function runJobs(budget) { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < budget) { const j = jobs[0]; let r; try { r = j.gen.next(); } catch (e) { console.error(e); $('#loadTxt').textContent = '오류: ' + e.message; jobs.length = 0; return; } if (r.done) { jobs.shift(); j.done(r.value); } } }
-  const KV = new Array(8).fill(null);
+  const NC = CHARS.length, KV = new Array(NC).fill(null);
   let W = null, G = null, stage = '준비 중', worldDone = false, kartsDone = 0;
-  const setLoad = () => { const p = (worldDone ? 0.6 : 0.05) + (kartsDone / 8) * 0.4; $('#loadBar').style.width = Math.round(p * 100) + '%'; $('#loadTxt').textContent = worldDone ? `강아지 모델링 중 (${kartsDone}/8)` : stage; };
+  const setLoad = () => { const p = (worldDone ? 0.6 : 0.05) + (kartsDone / NC) * 0.4; $('#loadBar').style.width = Math.round(p * 100) + '%'; $('#loadTxt').textContent = worldDone ? `강아지 모델링 중 (${kartsDone}/${NC})` : stage; };
   jobs.push({ gen: buildWorld(R, s => { stage = s; setLoad(); }), done: w => { W = w; worldDone = true; setLoad(); } });
-  const order = [sel, ...[0, 1, 2, 3, 4, 5, 6, 7].filter(i => i !== sel)];
+  const order = [sel, ...CHARS.map((_, i) => i).filter(i => i !== sel)];
   // high-detail scanned-style models where we have them; procedural sculpt otherwise
   const LITE = isTouch ? { cell: 0.034, furLayers: 6 } : { cell: 0.03, furLayers: 10 };
-  const GLB = { nar: 'assets/nar.json' }, glbData = {};
-  for (const id in GLB) glbData[id] = loadGLB(GLB[id]).then(d => (glbData[id] = d), () => (glbData[id] = null));
+  const GLB = { nar: 'assets/nar.json', bori: 'assets/bori.json', kong: 'assets/kong.json', daun: ['assets/kong.json', 'assets/daun.jpg'], choco: 'assets/choco.json', gureum: 'assets/gureum.json', jeom: 'assets/jeom.json', kkami: 'assets/kkami.json', happy: 'assets/happy.json' }, glbData = {};
+  for (const id in GLB) { const g = GLB[id]; glbData[id] = loadGLB(...(Array.isArray(g) ? g : [g])).then(d => (glbData[id] = d), () => (glbData[id] = null)); }
   function* dogJob(ci) {
     const id = CHARS[ci].id;
     if (id in glbData) { while (glbData[id] instanceof Promise) yield; if (glbData[id]) { try { return yield* buildRunnerFromGLB(CHARS[ci], glbData[id], LITE); } catch (e) { console.error(e); } } }
@@ -89,12 +89,12 @@ import { createMP } from './mp.js';
     roster.querySelectorAll('.dog').forEach((b, i) => b.classList.toggle('on', i === sel));
     $('#diff').querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b.dataset.d === diff));
     $('#qual').querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b.dataset.q === qual));
-    const ready = kartsDone === 8;
-    $('#start').disabled = !ready; $('#start').textContent = ready ? '출발! 멍!' : `강아지 준비 중… ${kartsDone}/8`;
+    const ready = kartsDone === NC;
+    $('#start').disabled = !ready; $('#start').textContent = ready ? '출발! 멍!' : `강아지 준비 중… ${kartsDone}/${NC}`;
     if (G && G.state === 'menu') { G.sel = sel; G.showcase(); }
     renderOnline();
   }
-  function onKartReady() { if (G) { if (G.state === 'menu') updMenu(); if (MP && kartsDone === 8) MP.publish(); } }
+  function onKartReady() { if (G) { if (G.state === 'menu') updMenu(); if (MP && kartsDone === NC) MP.publish(); } }
 
   // ---------- flow ----------
   function enterMenu() {
@@ -105,7 +105,7 @@ import { createMP } from './mp.js';
     updMenu();
   }
   function startRace(grid) {
-    if (kartsDone < 8) return;
+    if (kartsDone < NC) return;
     initAudio(); G.sel = sel; G.diff = diff; if (!grid) landscapeNow();
     if (!grid && MP && MP.online() && MP.lobby().length > 1) { if (MP.isHost()) MP.startRace(); return; }
     G.setupRace(grid ? { grid } : null);
@@ -119,16 +119,16 @@ import { createMP } from './mp.js';
     const st = MP.status, hs = MP.humans(), host = MP.host();
     $('#onStatus').textContent = st === 'on' ? `방 #${MP.room} · ${hs.length}명 접속` : st === 'connecting' ? '연결 중…' : '이 화면에서는 혼자 달리기만 돼요';
     const list = $('#onList'); list.textContent = '';
-    for (const p of hs) { const c = CHARS[(p.data.ci | 0) % 8] || CHARS[0]; const el = document.createElement('span'); el.className = 'chip' + (p.me ? ' me' : ''); const dot = document.createElement('i'); dot.style.background = c.kart; el.append(dot, document.createTextNode(`${String(p.data.n || '?').slice(0, 12)} · ${c.name}${host && host.id === p.id ? ' · 방장' : ''}${p.data.ph && p.data.ph !== 'lobby' ? ' (달리는 중)' : ''}`)); list.append(el); }
+    for (const p of hs) { const c = CHARS[(p.data.ci | 0) % NC] || CHARS[0]; const el = document.createElement('span'); el.className = 'chip' + (p.me ? ' me' : ''); const dot = document.createElement('i'); dot.style.background = c.kart; el.append(dot, document.createTextNode(`${String(p.data.n || '?').slice(0, 12)} · ${c.name}${host && host.id === p.id ? ' · 방장' : ''}${p.data.ph && p.data.ph !== 'lobby' ? ' (달리는 중)' : ''}`)); list.append(el); }
     $('#roomLink').textContent = location.href;
-    if (G && G.state === 'menu' && kartsDone === 8) {
+    if (G && G.state === 'menu' && kartsDone === NC) {
       const multi = MP.online() && MP.lobby().length > 1;
       $('#start').disabled = multi && !MP.isHost();
       $('#start').textContent = multi ? (MP.isHost() ? `다같이 출발! (${MP.lobby().length}명)` : '방장이 출발하길 기다리는 중…') : '출발! 멍!';
       $('#solo').hidden = !multi;
     }
   }
-  $('#solo').onclick = () => { if (kartsDone < 8) return; initAudio(); G.sel = sel; G.diff = diff; G.setupRace(null); if (MP) MP.setPhase('solo'); $('#menu').hidden = true; $('#hud').hidden = false; $('#result').hidden = true; $('#touch').hidden = !isTouch; $('#mute').hidden = true; G.inp.touch = isTouch; ui.item(G.player); lastHud = {}; $('.tr').style.visibility = ''; };
+  $('#solo').onclick = () => { if (kartsDone < NC) return; initAudio(); G.sel = sel; G.diff = diff; G.setupRace(null); if (MP) MP.setPhase('solo'); $('#menu').hidden = true; $('#hud').hidden = false; $('#result').hidden = true; $('#touch').hidden = !isTouch; $('#mute').hidden = true; G.inp.touch = isTouch; ui.item(G.player); lastHud = {}; $('.tr').style.visibility = ''; };
   $('#nick').onchange = e => { if (MP) MP.setName(e.target.value); };
   $('#newRoom').onclick = () => { const code = Math.random().toString(36).slice(2, 8); location.hash = code; };
   addEventListener('hashchange', () => { if (MP) { MP.room = (location.hash || '').replace(/^#/, '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'main'; MP.connect(); } });
@@ -200,6 +200,8 @@ import { createMP } from './mp.js';
   const goFS = async () => { const d = document.documentElement; try { if (document.fullscreenElement || document.webkitFullscreenElement) { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; } await (d.requestFullscreen || d.webkitRequestFullscreen).call(d); try { await screen.orientation.lock('landscape'); } catch (er) { } } catch (er) { toast('이 브라우저는 전체화면을 지원하지 않아요'); } };
   if (fsOk) { $('#fsM').hidden = false; $('#fsBtn2').hidden = false; }
   $('#fsM').onclick = goFS;
+  $('#credM').onclick = $('#credBtn2').onclick = () => { $('#credits').hidden = false; };
+  $('#credClose').onclick = () => { $('#credits').hidden = true; };
   $('#muteM').onclick = () => { setMuted(!isMuted()); $('#muteM').textContent = $('#mute').textContent = $('#muteBtn2').textContent = isMuted() ? '소리 끔' : '소리 켬'; };
   $('#fsBtn').onclick = goFS; $('#fsBtn2').onclick = goFS;
   let wake = null;
@@ -293,7 +295,7 @@ import { createMP } from './mp.js';
     enterMenu();
     try { G.assist = localStorage.getItem('nargp-assist') !== '0'; } catch (er) { }
     $('#assistBtn').textContent = '조향 보조: ' + (G.assist ? '켬' : '끔'); $('#assistBtn').hidden = !isTouch;
-    MP = createMP(G, { onChange: renderOnline, startRace: grid => startRace(grid), ready: () => kartsDone === 8 });
+    MP = createMP(G, { onChange: renderOnline, startRace: grid => startRace(grid), ready: () => kartsDone === NC });
     $('#nick').value = MP.name; MP.connect();
     window.__nar = { G, W, R, T, MP };
   }
