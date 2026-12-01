@@ -14,7 +14,7 @@ export async function loadGLB(url, texUrl) {
   const g0 = mesh.geometry, g = new THREE.BufferGeometry();
   for (const k in g0.attributes) { const a = g0.attributes[k]; const flat = a.isInterleavedBufferAttribute ? a.clone() : a; const arr = new Float32Array(flat.count * flat.itemSize); for (let i = 0; i < flat.count; i++) for (let c = 0; c < flat.itemSize; c++) arr[i * flat.itemSize + c] = flat.getComponent ? flat.getComponent(i, c) : flat.array[i * flat.itemSize + c]; g.setAttribute(k, new THREE.BufferAttribute(arr, flat.itemSize)); }
   g.setIndex(g0.index ? new THREE.BufferAttribute(new Uint32Array(g0.index.array), 1) : null); g.applyMatrix4(mesh.matrixWorld);
-  return { geo: g, map: tex || mesh.material.map || null };
+  return { geo: g, map: tex || mesh.material.map || null, nmap: mesh.material.normalMap || null };
 }
 
 const HEIGHT0 = 2.37; // default head-top height in rig units, matches the procedural Nar
@@ -23,6 +23,7 @@ function* run(gen) { let r; while (!(r = gen.next()).done) yield; return r.value
 export function* buildRunnerFromGLB(c, src, opt = {}) {
   const geo = src.geo.clone(), P = geo.attributes.position, n = P.count, baked = !!geo.attributes._fur, HEIGHT = c.glbH || HEIGHT0;
   if (!geo.attributes.normal) geo.computeVertexNormals();
+  { const N = geo.attributes.normal; for (let i = 0; i < N.count; i++) if (!(Math.abs(N.getX(i)) + Math.abs(N.getY(i)) + Math.abs(N.getZ(i)) > 1e-6)) N.setXYZ(i, 0, 1, 0); } // degenerate faces would give NaN shading
   // --- normalise: feet on y=0, head towards +z, fixed height ---
   geo.computeBoundingBox(); let bb = geo.boundingBox;
   geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
@@ -103,6 +104,7 @@ export function* buildRunnerFromGLB(c, src, opt = {}) {
 
   const skeleton = new THREE.Skeleton(list);
   const mat = new THREE.MeshPhysicalMaterial({ map: src.map, roughness: 0.86, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(c.sheen).multiplyScalar(0.5), envMapIntensity: 0.6 });
+  if (src.nmap) { mat.normalMap = src.nmap; mat.normalScale = new THREE.Vector2(0.8, 0.8); }
   const solid = new THREE.SkinnedMesh(geo, mat); solid.add(root); solid.updateMatrixWorld(true); solid.bind(skeleton);
   solid.castShadow = solid.receiveShadow = true; solid.frustumCulled = false;
   const gf = c.gfur || { len: 0.022, den: 95 };

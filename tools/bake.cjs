@@ -18,8 +18,10 @@ const fs = require('fs'), path = require('path');
     for (const k of ['pos', 'uv', 'idx', 'fur']) fs.writeFileSync(`${o}.${k}.bin`, Buffer.from(r[k], 'base64'));
     fs.writeFileSync(`${o}.jpg`, Buffer.from(r.tex.split(',')[1], 'base64'));
     fs.writeFileSync(`${o}.info.json`, JSON.stringify(r.info, null, 1));
+    if (r.nrm) fs.writeFileSync(`${o}.nrm.jpg`, Buffer.from(r.nrm.split(',')[1], 'base64'));
     await p.evaluate(r => window.preview(r), r);
     await p.screenshot({ path: `${o}.png` });
+    if (cfg.focus) { await p.evaluate(([r, f]) => window.preview(r, true, f), [r, cfg.focus]); await p.screenshot({ path: `${o}.face.png` }); }
     console.log(name, ((Date.now() - t0) / 1000).toFixed(1) + 's', JSON.stringify(r.info.after), r.info.tiles.length, 'mats');
     await p.close();
   }

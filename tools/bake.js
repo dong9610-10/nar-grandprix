@@ -25,7 +25,7 @@ async function load(cfg) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     const geo = o.geometry, n = geo.attributes.position.count, v = new THREE.Vector3();
     const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
+    for (let i = 0; i < n; i++) { if (cfg.bind) v.fromBufferAttribute(geo.attributes.position, i); else o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
     const uvA = geo.attributes.uv, uv = new Float32Array(n * 2);
     if (uvA) for (let i = 0; i < n; i++) { uv[i * 2] = uvA.getX(i); uv[i * 2 + 1] = uvA.getY(i); }
     const idx = geo.index ? Array.from(geo.index.array) : Array.from({ length: n }, (_, i) => i);
@@ -159,17 +159,27 @@ function texelMap(M, S) {
       const k = py * S + px; if (cov[k] === 2) continue;
       a = clamp(a, 0, 1); b = clamp(b, 0, 1); c = clamp(c, 0, 1); const s = a + b + c; a /= s; b /= s; c /= s;
       for (let q = 0; q < 3; q++) { pos[k * 3 + q] = a * P[v[0] * 3 + q] + b * P[v[1] * 3 + q] + c * P[v[2] * 3 + q]; nor[k * 3 + q] = a * N[v[0] * 3 + q] + b * N[v[1] * 3 + q] + c * N[v[2] * 3 + q]; }
-      cov[k] = a >= 0 && b >= 0 && c >= 0 && Math.min(a, b, c) > 0.001 ? 2 : 1; prt[k] = M.part[v[0]] | (M.main && !M.main[v[0]] ? 0x8000 : 0);
+      cov[k] = a >= 0 && b >= 0 && c >= 0 && Math.min(a, b, c) > 0.001 ? 2 : 1; prt[k] = M.part[v[0]] | (M.main && !M.main[v[0]] ? 0x8000 : 0) | (M.docked && (M.docked[v[0]] || M.docked[v[1]] || M.docked[v[2]]) ? 0x4000 : 0);
     }
   }
   return { pos, nor, cov, prt };
 }
+function detailMap(d, S, R = 5) { // luminance / local mean: the fur-strand detail without the coat colours
+  const L = new Float32Array(S * S); for (let k = 0; k < S * S; k++) L[k] = (0.3 * d[k * 4] + 0.59 * d[k * 4 + 1] + 0.11 * d[k * 4 + 2]) / 255;
+  const blur = (A) => { const B = new Float32Array(S * S), C = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) { let acc = 0; for (let x = -R; x <= R; x++) acc += A[y * S + clamp(x, 0, S - 1)]; for (let x = 0; x < S; x++) { B[y * S + x] = acc / (2 * R + 1); acc += A[y * S + clamp(x + R + 1, 0, S - 1)] - A[y * S + clamp(x - R, 0, S - 1)]; } }
+    for (let x = 0; x < S; x++) { let acc = 0; for (let y = -R; y <= R; y++) acc += B[clamp(y, 0, S - 1) * S + x]; for (let y = 0; y < S; y++) { C[y * S + x] = acc / (2 * R + 1); acc += B[clamp(y + R + 1, 0, S - 1) * S + x] - B[clamp(y - R, 0, S - 1) * S + x]; } }
+    return C; };
+  const M1 = blur(blur(L)), D = new Float32Array(S * S); for (let k = 0; k < S * S; k++) D[k] = (L[k] + 0.03) / (M1[k] + 0.03);
+  return D;
+}
 function paint(M, cv, fn, tags = []) {
   const S = cv.width, g = cv.getContext('2d'), img = g.getImageData(0, 0, S, S), d = img.data, T = texelMap(M, S), o = [0, 0, 0];
+  const DT = detailMap(d, S); M.detail = DT;
   for (let k = 0; k < S * S; k++) {
     if (!T.cov[k]) continue;
     const r = d[k * 4], gg = d[k * 4 + 1], b = d[k * 4 + 2];
-    fn(r, gg, b, T.pos[k * 3], T.pos[k * 3 + 1], T.pos[k * 3 + 2], T.nor[k * 3], T.nor[k * 3 + 1], T.nor[k * 3 + 2], o, tags[T.prt[k] & 0x7fff] || '', !(T.prt[k] & 0x8000));
+    fn(r, gg, b, T.pos[k * 3], T.pos[k * 3 + 1], T.pos[k * 3 + 2], T.nor[k * 3], T.nor[k * 3 + 1], T.nor[k * 3 + 2], o, tags[T.prt[k] & 0x3fff] || '', !(T.prt[k] & 0x8000), (T.prt[k] & 0x4000) ? 1 : DT[k]);
     d[k * 4] = clamp(o[0], 0, 255); d[k * 4 + 1] = clamp(o[1], 0, 255); d[k * 4 + 2] = clamp(o[2], 0, 255);
   }
   // grow painted texels into the uncovered gutter so mipmaps don't bleed the old colours along UV seams
@@ -240,7 +250,7 @@ const OPS = {
     return out.sort((a, b) => b[0] - a[0]).slice(0, 60);
   },
   // remove a tail: flood-fill the mesh from the tail tip without entering a sphere around the root, then shrink it into the root
-  dock(M, { root, r = 0.07, seed, f = 0.12, allow, all = false }) {
+  dock(M, { root, r = 0.07, seed, f = 0.12, allow, all = false, nub = 0 }) {
     const P = M.pos, I = M.idx, n = P.length / 3, { rep } = normals(M), adj = new Map();
     for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = rep[I[t + e]], b = rep[I[t + (e + 1) % 3]]; if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []); adj.get(a).push(b); adj.get(b).push(a); }
     const al = allow ? new Function('x', 'y', 'z', 'return ' + allow) : () => true;
@@ -250,8 +260,47 @@ const OPS = {
     while (st.length) { const v = st.pop(); for (const q of adj.get(v) || []) if (!seen.has(q) && !inRoot(q)) { seen.add(q); st.push(q); } }
     if (all && allow) for (let i = 0; i < n; i++) if (al(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])) seen.add(rep[i]);
     if (M.dryDock) { M.dbg = new Float32Array(n); for (let i = 0; i < n; i++) M.dbg[i] = seen.has(rep[i]) ? 1 : inRoot(i) ? 0.5 : 0; return seen.size; }
+    if (nub) { // put the collapse point just outside the ring where the tail joined, so it becomes a small rounded nub instead of a dimple
+      const { N } = normals(M), ring = new Set(); for (const v of seen) for (const q of adj.get(v) || []) if (!seen.has(q)) ring.add(q);
+      let c = [0, 0, 0], nn = [0, 0, 0]; for (const q of ring) for (let k = 0; k < 3; k++) { c[k] += P[q * 3 + k] / ring.size; nn[k] += N[q * 3 + k]; }
+      const l = Math.hypot(...nn) || 1; root = c.map((v, k) => v + nn[k] / l * nub); M.nubAt = root;
+    }
+    M.docked = M.docked || new Uint8Array(n); for (let i = 0; i < n; i++) if (seen.has(rep[i])) M.docked[i] = 1;
     for (let i = 0; i < n; i++) if (seen.has(rep[i])) for (let q = 0; q < 3; q++) P[i * 3 + q] = root[q] + (P[i * 3 + q] - root[q]) * f;
-    return seen.size;
+    return [seen.size, root.map(v => +v.toFixed(3))];
+  },
+  // enlarge each ear: flood from the ear tip through vertices above yb, scale them about their base
+  ears2(M, { yb, f, fx = f, fz = 1, band = 0.04, zMin = 0, allow, dry }) {
+    const al = allow ? new Function('x', 'y', 'z', 'return ' + allow) : () => true;
+    const P = M.pos, I = M.idx, n = P.length / 3, { rep } = normals(M), adj = new Map();
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = rep[I[t + e]], b = rep[I[t + (e + 1) % 3]]; if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []); adj.get(a).push(b); adj.get(b).push(a); }
+    const out = [];
+    for (const sd of [-1, 1]) {
+      let s0 = -1, top = -1e9; for (let i = 0; i < n; i++) if (P[i * 3] * sd > 0.02 && P[i * 3 + 2] > zMin && P[i * 3 + 1] > top && M.main[i]) { top = P[i * 3 + 1]; s0 = rep[i]; }
+      const seen = new Set([s0]), st = [s0];
+      while (st.length) { const v = st.pop(); for (const q of adj.get(v) || []) if (!seen.has(q) && P[q * 3 + 1] > yb && al(P[q * 3], P[q * 3 + 1], P[q * 3 + 2])) { seen.add(q); st.push(q); } }
+      if (dry) { M.dbg = M.dbg || new Float32Array(n); for (let i = 0; i < n; i++) if (seen.has(rep[i])) M.dbg[i] = 1; continue; }
+      let bx = 0, by = 0, bz = 0, bc = 0; for (const v of seen) if (P[v * 3 + 1] < yb + 0.02) { bx += P[v * 3]; by += P[v * 3 + 1]; bz += P[v * 3 + 2]; bc++; }
+      const B = [bx / bc, yb, bz / bc];
+      for (let i = 0; i < n; i++) if (seen.has(rep[i])) { const w = sstep(yb, yb + band, P[i * 3 + 1]); P[i * 3] = B[0] + (P[i * 3] - B[0]) * (1 + (fx - 1) * w); P[i * 3 + 1] = B[1] + (P[i * 3 + 1] - B[1]) * (1 + (f - 1) * w); P[i * 3 + 2] = B[2] + (P[i * 3 + 2] - B[2]) * (1 + (fz - 1) * w); }
+      out.push([seen.size, B.map(v => +v.toFixed(3))]);
+    }
+    return out;
+  },
+  // local Taubin smoothing inside a sphere (rounds off the docked-tail pinch)
+  smoothAt(M, { c, r, it = 6 }) {
+    if (c === 'nub') c = M.nubAt;
+    const P = M.pos, n = P.length / 3, { rep } = normals(M), I = M.idx, nb = new Map();
+    const inR = v => Math.hypot(P[v * 3] - c[0], P[v * 3 + 1] - c[1], P[v * 3 + 2] - c[2]) < r;
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = rep[I[t + e]], b = rep[I[t + (e + 1) % 3]]; if (!nb.has(a)) nb.set(a, new Set()); if (!nb.has(b)) nb.set(b, new Set()); nb.get(a).add(b); nb.get(b).add(a); }
+    const reps = [...nb.keys()].filter(inR);
+    for (let k = 0; k < it * 2; k++) {
+      const f = k % 2 ? -0.53 : 0.5, D = [];
+      for (const v of reps) { const s = nb.get(v); let x = 0, y = 0, z = 0; for (const q of s) { x += P[q * 3]; y += P[q * 3 + 1]; z += P[q * 3 + 2]; } const m = s.size, w = 1 - Math.hypot(P[v * 3] - c[0], P[v * 3 + 1] - c[1], P[v * 3 + 2] - c[2]) / r; D.push([v, (x / m - P[v * 3]) * f * w, (y / m - P[v * 3 + 1]) * f * w, (z / m - P[v * 3 + 2]) * f * w]); }
+      for (const [v, dx, dy, dz] of D) { P[v * 3] += dx; P[v * 3 + 1] += dy; P[v * 3 + 2] += dz; }
+    }
+    for (let i = 0; i < n; i++) if (rep[i] !== i) { P[i * 3] = P[rep[i] * 3]; P[i * 3 + 1] = P[rep[i] * 3 + 1]; P[i * 3 + 2] = P[rep[i] * 3 + 2]; }
+    return reps.length;
   },
   // collapse a region (mask expression over x,y,z) towards point B
   tail(M, { mask, B, f = 0.1 }) {
@@ -270,7 +319,12 @@ const OPS = {
   mirrorFix() {},
 };
 
-window.__h = { sstep, lerp, clamp, hex, spots, remapY, bounds, normals, subdivide, smooth, paint };
+function vnoise(x, y, z) { // smooth value noise 0..1
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const h = (a, b, c) => hash3(ix + a, iy + b, iz + c);
+  return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), u), lerp(h(0, 1, 0), h(1, 1, 0), u), v), lerp(lerp(h(0, 0, 1), h(1, 0, 1), u), lerp(h(0, 1, 1), h(1, 1, 1), u), v), w);
+}
+window.__h = { noise: vnoise, sstep, lerp, clamp, hex, spots, remapY, bounds, normals, subdivide, smooth, paint };
 
 window.bake = async cfg => {
   const prims = await load(cfg);
@@ -283,6 +337,7 @@ window.bake = async cfg => {
     M.idx = new Uint32Array(I); normalise(M, 0);
   }
   M.tags = prims.map(p => p.tag); M.dryDock = cfg.dryDock;
+  M.main = new Uint8Array(M.pos.length / 3).fill(1);
   for (const [op, a] of cfg.ops || []) info[op] = OPS[op](M, a || {});
   normalise(M, 0);
   { const P = M.pos, I = M.idx, n = P.length / 3, { rep } = normals(M), par = new Int32Array(n).map((_, i) => i);
@@ -290,8 +345,16 @@ window.bake = async cfg => {
     for (let t = 0; t < I.length; t += 3) { const a = find(rep[I[t]]), b = find(rep[I[t + 1]]), c = find(rep[I[t + 2]]); par[b] = a; par[find(c)] = a; }
     const cnt = new Map(); for (let t = 0; t < I.length; t += 3) { const r = find(rep[I[t]]); cnt.set(r, (cnt.get(r) || 0) + 1); }
     const mx = Math.max(...cnt.values()); M.main = new Uint8Array(n); for (let i = 0; i < n; i++) M.main[i] = (cnt.get(find(rep[i])) || 0) >= mx * (cfg.furMin || 0.08) ? 1 : 0; }
-  if (cfg.paint) { const fn = new Function('r', 'g', 'b', 'x', 'y', 'z', 'nx', 'ny', 'nz', 'o', 'tag', 'H', 'main', cfg.paint); paint(M, M.cv, (r, g, b, x, y, z, nx, ny, nz, o, tag, main) => { if (!main && !cfg.paintAll) { o[0] = r; o[1] = g; o[2] = b; return; } fn(r, g, b, x, y, z, nx, ny, nz, o, tag, window.__h, main); }, M.tags); }
+  let NRM = null;
+  if (cfg.normal) { const S = M.cv.width, d = M.cv.getContext('2d').getImageData(0, 0, S, S).data, D = detailMap(d, S, 3), nc = document.createElement('canvas'); nc.width = nc.height = S;
+    const ng = nc.getContext('2d'), im = ng.createImageData(S, S), o = im.data, h = k => Math.log(Math.max(0.2, Math.min(3, D[k]))), st = cfg.normal;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = y * S + x, xl = y * S + Math.max(0, x - 1), xr = y * S + Math.min(S - 1, x + 1), yu = Math.max(0, y - 1) * S + x, yd = Math.min(S - 1, y + 1) * S + x;
+      let nx = -(h(xr) - h(xl)) * st, ny = -(h(yd) - h(yu)) * st, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+      o[k * 4] = (nx * 0.5 + 0.5) * 255; o[k * 4 + 1] = (-ny * 0.5 + 0.5) * 255; o[k * 4 + 2] = (nz * 0.5 + 0.5) * 255; o[k * 4 + 3] = 255; }
+    ng.putImageData(im, 0, 0); NRM = nc; }
+  if (cfg.paint) { const fn = new Function('r', 'g', 'b', 'x', 'y', 'z', 'nx', 'ny', 'nz', 'o', 'tag', 'H', 'main', 'dt', cfg.paint); paint(M, M.cv, (r, g, b, x, y, z, nx, ny, nz, o, tag, main, dt) => { if (!main && !cfg.paintAll) { o[0] = r; o[1] = g; o[2] = b; return; } fn(r, g, b, x, y, z, nx, ny, nz, o, tag, window.__h, main, dt); }, M.tags); }
   if (cfg.edits) await new Function('M', 'H', 'cfg', 'return (async()=>{' + cfg.edits + '})()')(M, window.__h, cfg);
+  { const P = M.pos, I = M.idx, J = []; for (let t = 0; t < I.length; t += 3) if (triArea(P, I[t], I[t + 1], I[t + 2]) > 1e-10) J.push(I[t], I[t + 1], I[t + 2]); info.degenerate = (I.length - J.length) / 3; M.idx = new Uint32Array(J); }
   normalise(M, 0);
   { // fur mask: 1 on the main coat surface, 0 on eyes / mouth / small separate parts
     const P = M.pos, I = M.idx, n = P.length / 3, { rep } = normals(M), par = new Int32Array(n).map((_, i) => i);
@@ -304,11 +367,12 @@ window.bake = async cfg => {
   info.after = { verts: M.pos.length / 3, tris: M.idx.length / 3, b: bounds(M.pos) };
   const S = cfg.out || 1024, oc = document.createElement('canvas'); oc.width = oc.height = S;
   const og = oc.getContext('2d'); og.imageSmoothingQuality = 'high'; og.drawImage(M.cv, 0, 0, S, S);
-  return { pos: b64(M.pos), uv: b64(M.uv), idx: b64(M.idx), fur: b64(M.fur), tex: oc.toDataURL('image/jpeg', 0.9), info, dbg: M.dbg ? b64(M.dbg) : null };
+  let nrm = null; if (NRM) { const nc2 = document.createElement('canvas'); nc2.width = nc2.height = S; nc2.getContext('2d').drawImage(NRM, 0, 0, S, S); nrm = nc2.toDataURL('image/jpeg', 0.9); }
+  return { nrm, pos: b64(M.pos), uv: b64(M.uv), idx: b64(M.idx), fur: b64(M.fur), tex: oc.toDataURL('image/jpeg', 0.92), info, dbg: M.dbg ? b64(M.dbg) : null };
 };
 
 // preview: render baked arrays from 3 views (side, front, 3/4) with a 0.05 grid
-window.preview = async (r, gridOn = true) => {
+window.preview = async (r, gridOn = true, focus = null) => {
   const dec = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(dec(r.pos, Float32Array), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(dec(r.uv, Float32Array), 2));
@@ -323,13 +387,15 @@ window.preview = async (r, gridOn = true) => {
   sc.add(new THREE.Mesh(geo, mat));
   const grid = new THREE.Group(); sc.add(grid);
   const line = (a, b, i) => grid.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]), new THREE.LineBasicMaterial({ color: i % 10 === 0 ? '#c0392b' : i % 2 ? '#a9b6c2' : '#55697d', transparent: true, opacity: i % 2 ? 0.5 : 0.85 })));
-  if (gridOn) for (let i = -30; i <= 30; i++) { const v = i / 20; line([-1.5, v, -2], [-1.5, v, 2], i); line([-1.5, -1, v], [-1.5, 2, v], i); line([-2, v, 3], [2, v, 3], i); line([v, -1, 3], [v, 2, 3], i); }
+  if (gridOn && !focus) for (let i = -30; i <= 30; i++) { const v = i / 20; line([-1.5, v, -2], [-1.5, v, 2], i); line([-1.5, -1, v], [-1.5, 2, v], i); line([-2, v, 3], [2, v, 3], i); line([v, -1, 3], [v, 2, 3], i); }
+  if (gridOn && focus) for (let i = -40; i <= 40; i++) { const k = Math.round(focus[0] * 100) + i, v = k / 100, kz = Math.round(focus[1] * 100) + i, vz = kz / 100, vx = i / 100; line([-1.5, v, -2], [-1.5, v, 2], k * 2); line([-1.5, -1, vz], [-1.5, 2, vz], kz * 2); line([-2, v, 3], [2, v, 3], k * 2); line([vx, -1, 3], [vx, 2, 3], i * 2); }
   const b = bounds(geo.attributes.position.array), cz = (b.mn[2] + b.mx[2]) / 2;
   ren.setScissorTest(true);
   const vps = [[0, 700], [700, 350], [1050, 450]];
   vps.forEach(([x0, w], i) => {
     const asp = w / H; let cam;
-    if (i === 0) { let hw = (b.mx[2] - b.mn[2]) / 2 * 1.06, vh = Math.max(hw / asp, 0.62); hw = vh * asp; cam = new THREE.OrthographicCamera(-hw, hw, vh, -vh, 0.1, 30); cam.position.set(-6, 0.55, cz); cam.lookAt(0, 0.55, cz); grid.visible = gridOn; }
+    if (focus && i < 2) { const [fy, fz, fv] = focus, hw = fv * asp; cam = new THREE.OrthographicCamera(-hw, hw, fv, -fv, 0.1, 30); if (i === 0) { cam.position.set(-6, fy, fz); cam.lookAt(0, fy, fz); } else { cam.position.set(0, fy, 6); cam.lookAt(0, fy, 0); } }
+    else if (i === 0) { let hw = (b.mx[2] - b.mn[2]) / 2 * 1.06, vh = Math.max(hw / asp, 0.62); hw = vh * asp; cam = new THREE.OrthographicCamera(-hw, hw, vh, -vh, 0.1, 30); cam.position.set(-6, 0.55, cz); cam.lookAt(0, 0.55, cz); grid.visible = gridOn; }
     else if (i === 1) { const vh = 0.62, hw = vh * asp; cam = new THREE.OrthographicCamera(-hw, hw, vh, -vh, 0.1, 30); cam.position.set(0, 0.55, 6); cam.lookAt(0, 0.55, 0); }
     else { cam = new THREE.PerspectiveCamera(26, asp, 0.1, 50); cam.position.set(-3.4, 2.0, 3.6); cam.lookAt(0, 0.45, 0); grid.visible = false; }
     ren.setViewport(x0, 0, w, H); ren.setScissor(x0, 0, w, H); ren.render(sc, cam); grid.visible = gridOn;
