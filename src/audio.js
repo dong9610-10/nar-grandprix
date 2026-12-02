@@ -89,6 +89,10 @@ const SFX = {
   ding: () => { const t = now(); osc(t, 0.25, 'triangle', 1319, 1319, 0.16); osc(t + 0.08, 0.35, 'triangle', 1760, 1760, 0.14); },
   clatter: () => { const t = now(); for (let i = 0; i < 4; i++) { osc(t + i * 0.07 + Math.random() * 0.03, 0.08, 'sine', 320 - i * 40, 160, 0.16); nz(t + i * 0.07, 0.03, 'bandpass', 1200, 800, 2, 0.08); } },
   jump: () => nz(now(), 0.12, 'bandpass', 700, 1400, 1.5, 0.08),
+  splash: () => { const t = now(); nz(t, 0.5, 'bandpass', 2600, 900, 0.7, 0.22); nz(t + 0.05, 0.4, 'highpass', 4000, 3000, 0.6, 0.1); },
+  quack: () => { const t = now(); for (let i = 0; i < 2; i++) { osc(t + i * 0.18, 0.13, 'sawtooth', 520, 380, 0.1); nz(t + i * 0.18, 0.12, 'bandpass', 1300, 900, 3, 0.08); } },
+  rustle: () => { const t = now(); for (let i = 0; i < 6; i++) nz(t + i * 0.035, 0.06, 'highpass', 3000, 6000, 0.6, 0.07); },
+  boing: () => { const t = now(); osc(t, 0.35, 'sine', 180, 520, 0.22); osc(t + 0.12, 0.25, 'sine', 520, 260, 0.12); },
 };
 export function sfx(n) { if (!AC) return; try { SFX[n] && SFX[n](); } catch (e) { } }
 // called every frame: wind with speed, crowd near the stands

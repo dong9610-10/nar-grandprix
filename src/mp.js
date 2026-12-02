@@ -47,7 +47,7 @@ export function createMP(G, hooks) {
   M.setPhase = ph => { M.phase = ph; if (ph === 'lobby') { M.active = false; if (M.net) M.net.set({ s: null, b: null, e: null }); } M.publish(); };
 
   G.onEvent = ev => { if (!M.active) return; M.out.push([++M.seq, ...ev]); if (M.out.length > 12) M.out.shift(); };
-  G.onRemoteHit = (k, msg) => G.onEvent(['hit', k.key, String(msg || '').slice(0, 24)]);
+  G.onRemoteHit = (k, msg) => G.onEvent(['hit', k.key, String(msg || '').slice(0, 32)]);
 
   M.tick = (dt) => {
     if (!M.net) return;
@@ -63,10 +63,12 @@ export function createMP(G, hooks) {
       if (Array.isArray(p.data.e)) for (const ev of p.data.e) {
         if (!Array.isArray(ev) || typeof ev[0] !== 'number' || ev[0] <= (M.lastSeq[p.id] || 0)) continue;
         M.lastSeq[p.id] = ev[0]; const owner = byKey['p:' + p.id], type = ev[1];
-        if (type === 'hit') { const tk = byKey[ev[2]]; if (tk && !tk.remote) G.applyHit(tk, String(ev[3] || '').slice(0, 24)); }
+        if (type === 'hit') { const tk = byKey[ev[2]]; if (tk && !tk.remote) G.applyHit(tk, String(ev[3] || '').slice(0, 32)); }
         else if (type === 'mud' && Number.isFinite(ev[2]) && Number.isFinite(ev[3])) G.remoteMud(ev[2], ev[3], owner);
         else if (type === 'sq' && Number.isFinite(ev[2]) && Number.isFinite(ev[3])) G.remoteSqueak(ev[2], ev[3], owner);
         else if (type === 'ball' && Number.isFinite(ev[2]) && Number.isFinite(ev[3]) && Number.isFinite(ev[4])) G.remoteBall(ev[2], ev[3], Math.min(ev[4], 120), String(ev[5] || ''), owner);
+        else if (type === 'sqr' && Number.isFinite(ev[2]) && Number.isFinite(ev[3]) && Number.isFinite(ev[4])) G.remoteSquirrel(ev[2], ev[3], Math.min(ev[4], 140), String(ev[5] || ''), owner);
+        else if (type === 'bell' && Number.isFinite(ev[2])) G.remoteBell(ev[2], owner);
       }
     }
     // players who left: hide their dog

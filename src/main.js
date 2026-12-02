@@ -49,13 +49,25 @@ import { createMP } from './mp.js';
 
   // ---------- UI helpers ----------
   let msgT = 0;
+  const seenItems = new Set();
+  function drawBones(n) { const segs = $('#boneBar').children; for (let i = 0; i < segs.length; i++) segs[i].classList.toggle('on', i < n); $('#boneBox').classList.toggle('full', n >= 8); }
   const ui = {
     flash(t, d = 1.2, small = 0) { const m = $('#msg'); m.textContent = t; m.className = small ? 'small' : ''; m.style.opacity = 1; msgT = d; },
     item(k) {
       const el = $('#item'), it = k.item;
-      if (!it) { el.innerHTML = ''; $('#itemName').textContent = ''; return; }
-      if (k.roll > 0) { el.innerHTML = ITEMS[G.IKEYS[rollIcon % G.IKEYS.length]].svg; $('#itemName').textContent = ''; return; }
-      el.innerHTML = ITEMS[it].svg + (k.cnt > 1 ? `<span class="cnt">×${k.cnt}</span>` : ''); $('#itemName').textContent = ITEMS[it].n + (isTouch ? '' : ' · X');
+      const btn = $('#touch .tb.it');
+      if (!it) { el.innerHTML = ''; $('#itemName').innerHTML = ''; el.classList.remove('has'); btn.innerHTML = '아이템'; btn.classList.remove('has'); return; }
+      if (k.roll > 0) { el.innerHTML = ITEMS[G.IKEYS[rollIcon % G.IKEYS.length]].svg; $('#itemName').innerHTML = ''; btn.innerHTML = ITEMS[G.IKEYS[rollIcon % G.IKEYS.length]].svg; return; }
+      const I = ITEMS[it], cnt = k.cnt > 1 ? `<span class="cnt">×${k.cnt}</span>` : '';
+      el.innerHTML = I.svg + cnt; el.classList.add('has');
+      $('#itemName').innerHTML = `<b>${I.n}</b><small>${I.d}${isTouch ? '' : ' · X키'}</small>`;
+      btn.innerHTML = I.svg + cnt + '<i>누르면 사용</i>'; btn.classList.add('has');
+      if (!seenItems.has(it)) { seenItems.add(it); toast(`${I.n}: ${I.d}`); }
+    },
+    bones(k, d) {
+      drawBones(k.treats);
+      const pop = document.createElement('div'); pop.className = 'bpop' + (d < 0 ? ' neg' : ''); pop.textContent = d > 0 ? '뼈다귀 +1' : `뼈다귀 ${d}`;
+      $('#boneBox').append(pop); setTimeout(() => pop.remove(), 900);
     },
     results: showResults,
     free() {
@@ -215,7 +227,8 @@ import { createMP } from './mp.js';
     perf.cool = Math.max(0, perf.cool - rawDt); if (perf.cool > 0) return;
     perf.t += rawDt; perf.n++; perf.acc += rawDt;
     if (perf.t > 4) { const fps = perf.n / perf.acc; perf.t = perf.n = perf.acc = 0;
-      if (fps < 38 && qual !== 'low') { qual = qual === 'high' ? 'mid' : 'low'; R.setQuality(qual); applyQuality(); save(); perf.cool = 3; toast(`부드럽게 돌아가도록 그래픽을 '${QUALITY[qual].n}'으로 낮췄어요`); } }
+      if (fps < 38 && R.prScale > 0.75) { R.setQuality(qual, R.prScale - 0.25); applyQuality(); perf.cool = 2; }
+      else if (fps < 38 && qual !== 'low') { qual = qual === 'high' ? 'mid' : 'low'; R.setQuality(qual); applyQuality(); save(); perf.cool = 3; toast(`부드럽게 돌아가도록 그래픽을 '${QUALITY[qual].n}'으로 낮췄어요`); } }
   }
 
   // ---------- HUD ----------
@@ -256,7 +269,8 @@ import { createMP } from './mp.js';
     $('#timeTxt').textContent = fmt(p.fin ? p.finT : G.raceT);
     const best = p.lapT.length ? fmt(Math.min(...p.lapT)) : '--:--.--'; if (lastHud.b !== best) { $('#bestTxt').textContent = best; lastHud.b = best; }
     const r = p.rank + 1; if (lastHud.r !== r) { $('#pos b').textContent = r; lastHud.r = r; }
-    if (lastHud.tr !== p.treats) { $('#treatTxt').textContent = p.treats + ' / 10'; lastHud.tr = p.treats; }
+    if (lastHud.tr !== p.treats) { drawBones(p.treats); lastHud.tr = p.treats; }
+    const jh = G.state === 'race' ? G.jumpHint || 0 : 0; if (lastHud.jh !== jh) { lastHud.jh = jh; $('#touch .tb.big').classList.toggle('hint', jh > 0); $('#jumpHint').hidden = jh !== 2; }
     drawMini(); drawSpeedo(p);
     if (p.roll > 0 && Math.floor(G.raceT * 14) !== rollIcon) { rollIcon = Math.floor(G.raceT * 14); ui.item(p); sfx('tick'); }
   }

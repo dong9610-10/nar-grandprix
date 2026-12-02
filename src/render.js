@@ -9,8 +9,8 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 
 export const QUALITY = {
   low: { n: '낮음', pr: 1, shadow: 1024, bloom: false, ao: false, fur: 0, grass: 0.25, msaa: 0 },
-  mid: { n: '보통', pr: 1.25, shadow: 2048, bloom: true, ao: false, fur: 6, grass: 0.5, msaa: 2 },
-  high: { n: '높음', pr: 1.75, shadow: 4096, bloom: true, ao: true, fur: 10, grass: 1, msaa: 4 },
+  mid: { n: '보통', pr: 1.5, shadow: 2048, bloom: true, ao: false, fur: 6, grass: 0.6, msaa: 2 },
+  high: { n: '높음', pr: 2, shadow: 4096, bloom: true, ao: true, fur: 10, grass: 1, msaa: 4 },
 };
 
 const GradeShader = {
@@ -41,6 +41,8 @@ const GradeShader = {
         col.rgb+=vec3(0.6+0.1*float(i),0.75,1.0-0.12*float(i))*smoothstep(rr,rr*0.5,gd)*0.12*vis; }
     }
     float l=dot(col.rgb,vec3(0.2126,0.7152,0.0722)); col.rgb=max(mix(vec3(l),col.rgb,uSat),0.0);
+    col.rgb*=mix(vec3(0.97,0.99,1.04),vec3(1.03,1.0,0.96),smoothstep(0.15,0.75,l));
+    { vec3 c1=clamp(col.rgb,0.0,1.0); col.rgb+=(c1*c1*(3.0-2.0*c1)-c1)*0.15; }
     col.rgb*=1.0-uVig*dot(c,c)*1.8;
     col.rgb+=(hash(dot(vUv,vec2(12.9898,78.233))+uTime)-0.5)*0.015;
     gl_FragColor=col;
@@ -73,11 +75,11 @@ export function createRenderer(canvas) {
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035;
   scene.add(sun, sun.target);
 
-  let composer = null, passes = {}, q = QUALITY.mid, qKey = 'mid';
+  let composer = null, passes = {}, q = QUALITY.mid, qKey = 'mid', prScale = 1;
   function build() {
     if (composer) { composer.dispose(); composer = null; }
     const w = innerWidth, h = innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, q.pr));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, q.pr) * prScale);
     renderer.setSize(w, h, false);
     sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     if (!q.bloom && !q.ao) { passes = {}; return; }
@@ -93,7 +95,7 @@ export function createRenderer(canvas) {
     const grade = new ShaderPass(GradeShader); composer.addPass(grade); passes.grade = grade;
     composer.addPass(new OutputPass());
   }
-  function setQuality(k) { qKey = k; q = QUALITY[k]; build(); }
+  function setQuality(k, scale = 1) { qKey = k; q = QUALITY[k]; prScale = scale; build(); }
   function resize() {
     const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.updateProjectionMatrix();
     renderer.setSize(w, h, false); if (composer) composer.setSize(w, h);
@@ -114,5 +116,5 @@ export function createRenderer(canvas) {
     sun.target.position.set(x, y, z);
   }
   setQuality('mid');
-  return { renderer, scene, camera, sun, sunDir, env, setQuality, resize, render, follow, get q() { return q; }, get qKey() { return qKey; } };
+  return { get prScale() { return prScale; }, renderer, scene, camera, sun, sunDir, env, setQuality, resize, render, follow, get q() { return q; }, get qKey() { return qKey; } };
 }

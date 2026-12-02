@@ -5,12 +5,12 @@ export const ZN = ['stadium', 'park', 'hill', 'town', 'bridge', 'bedroom', 'lake
 // [x, z, y, zone]
 export const TP = [
   [-60, 0, 0, 0], [40, 0, 0, 0], [140, 0, 0, 0],
-  [215, -30, 0, 1], [245, -105, 0, 1], [205, -175, 1, 1], [232, -250, 3, 1],
+  [215, -30, 0, 1], [245, -105, 3, 1], [205, -175, 0.5, 1], [232, -250, 3, 1],
   [305, -296, 7, 2], [390, -302, 13, 2], [458, -268, 17, 2], [492, -205, 15, 2], [500, -130, 4, 2],
-  [478, -60, 0, 3], [482, 30, 0, 3], [432, 100, 0, 3], [345, 122, 0, 3],
+  [478, -60, 0, 3], [482, 30, 3.5, 3], [432, 100, 0.5, 3], [345, 122, 0, 3],
   [266, 146, 5.5, 4], [195, 166, 2, 4],
   [122, 214, 0, 5], [40, 268, 0, 5], [-60, 284, 0, 5],
-  [-152, 250, 0, 6], [-216, 176, 0, 6], [-236, 90, 0, 6], [-192, 24, 0, 6], [-130, 2, 0, 0],
+  [-152, 250, 0, 6], [-216, 176, 3.5, 6], [-236, 90, 0.4, 6], [-192, 24, 1.5, 6], [-130, 2, 0, 0],
 ];
 const curve = new THREE.CatmullRomCurve3(TP.map(p => new THREE.Vector3(p[0], p[2], p[1])), true, 'centripetal');
 export const N = 2400;
@@ -21,6 +21,9 @@ export const TX = new Float32Array(N), TZ = new Float32Array(N), RX = new Float3
 export const SLOPE = new Float32Array(N), CURV = new Float32Array(N), ZONE = new Uint8Array(N);
 export const wi = i => ((i % N) + N) % N;
 for (let i = 0; i < N; i++) { CX[i] = sp[i].x; CY[i] = sp[i].y; CZ[i] = sp[i].z; }
+// rolling humps on top of the spline: [centre index, height, half-width in samples]. Sharp enough that a fast dog takes off a little.
+export const BUMPS = [[328, 1.7, 17], [366, 1.9, 17], [404, 1.7, 17], [1172, 2.3, 22], [1948, 1.8, 17], [1990, 2.0, 18]];
+for (const [c, h, w] of BUMPS) for (let k = -w; k <= w; k++) { const i = ((c + k) % N + N) % N; CY[i] += h * (0.5 + 0.5 * Math.cos(Math.PI * k / w)); }
 for (let i = 0; i < N; i++) {
   const a = wi(i + 1), b = wi(i - 1);
   const tx = CX[a] - CX[b], tz = CZ[a] - CZ[b], l = Math.hypot(tx, tz);

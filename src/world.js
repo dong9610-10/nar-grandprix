@@ -301,6 +301,37 @@ export function* buildWorld(R, onStage = () => {}) {
   }
   yield;
 
+  // ---------------- roadside life: bushes, hay bales, picnics, party balloons ----------------
+  {
+    const r = rng(99), cards = [];
+    for (let k = 0; k < 16; k++) { const pl = new THREE.PlaneGeometry(1.9, 1.9), d = new THREE.Vector3(r() - 0.5, r() * 0.8, r() - 0.5).normalize(); pl.lookAt(d); const o = d.clone().multiplyScalar(0.7 + r() * 0.5); pl.translate(o.x * 1.2, 0.9 + o.y * 0.8, o.z * 1.2);
+      const pa = pl.attributes.position, na = pl.attributes.normal, col = new Float32Array(pa.count * 3); for (let v = 0; v < pa.count; v++) { const nx = pa.getX(v), ny = pa.getY(v) - 0.3, nz = pa.getZ(v), l = Math.hypot(nx, ny, nz) || 1; na.setXYZ(v, nx / l, ny / l, nz / l); const sh = clamp(0.55 + pa.getY(v) * 0.22, 0.45, 1.05); col[v * 3] = sh; col[v * 3 + 1] = sh; col[v * 3 + 2] = sh * 0.9; } pl.setAttribute('color', new THREE.BufferAttribute(col, 3)); cards.push(pl); }
+    const bushG = mergeGeometries(cards);
+    const bushes = scatterIn(700, RR, RZ2, (x, z) => { const nt = nearest(x, z, 50); return nt.d > 20.5 && nt.d < 34 && [0, 1, 2, 6].includes(T.ZONE[nt.i]) && waterDist(x, z) > 2 && !nearPod(x, z); }).map(([x, z]) => ({ x, y: heightAt(x, z) - 0.2, z, s: 0.8 + rand() * 0.9, ry: rand() * TAU }));
+    W.veg.push(inst(bushG, leafMat, bushes, { colors: k => ['#e9ffd9', '#ffffff', '#fff1c4', '#ffd9e6'][k % 4] }));
+    // hay bales on the hill
+    const hayTex = tex(canvas(128, 64, g => { g.fillStyle = '#d8b25a'; g.fillRect(0, 0, 128, 64); for (let k = 0; k < 300; k++) { g.strokeStyle = `rgba(${120 + r() * 80 | 0},${90 + r() * 60 | 0},30,.5)`; g.beginPath(); const x = r() * 128, y = r() * 64; g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 20, y + (r() - 0.5) * 6); g.stroke(); } }));
+    const hays = scatterIn(36, RR, RZ2, (x, z) => { const nt = nearest(x, z, 60); return nt.d > 22 && nt.d < 50 && T.ZONE[nt.i] === 2; }).map(([x, z]) => ({ x, y: heightAt(x, z) + 1.1, z, s: 1, rz: Math.PI / 2, ry: rand() * TAU }));
+    W.veg.push(inst(new THREE.CylinderGeometry(1.3, 1.3, 2, 18), new THREE.MeshStandardMaterial({ map: hayTex, roughness: 1 }), hays));
+    // picnic blankets with a parasol
+    const check = tex(canvas(64, 64, g => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#e8453c' : '#fff6e8'; g.fillRect(x * 8, y * 8, 8, 8); } }));
+    for (const [i, sd] of [[350, 1], [480, -1], [2010, 1], [2170, -1], [2260, 1]]) {
+      const [x, , z] = T.at(i, sd * 27), y = heightAt(x, z), g = new THREE.Group();
+      const bl = new THREE.Mesh(new THREE.PlaneGeometry(4, 3).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: check, roughness: 0.95 })); bl.position.y = 0.06; g.add(bl);
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.6), new THREE.MeshStandardMaterial({ map: hayTex, roughness: 1 })); bk.position.set(0.9, 0.3, 0.4); g.add(bk);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 6), M.chrome); pole.position.set(-1.3, 1.5, -0.6); g.add(pole);
+      const um = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.9, 12, 1, true), new THREE.MeshStandardMaterial({ map: tex(canvas(64, 8, gg => { for (let k = 0; k < 8; k++) { gg.fillStyle = k % 2 ? '#ffffff' : ['#35d6a0', '#4cc9ff', '#ff6f91'][i % 3]; gg.fillRect(k * 8, 0, 8, 8); } })), side: THREE.DoubleSide, roughness: 0.7 })); um.position.set(-1.3, 3, -0.6); g.add(um);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), new THREE.MeshStandardMaterial({ color: '#d4ec3a', roughness: 0.9 })); ball.position.set(-0.6, 0.3, 0.9); g.add(ball);
+      g.position.set(x, y, z); g.rotation.y = rand() * TAU; add(g);
+    }
+    // party balloons tied to the fences
+    const bal = []; for (let i = 20; i < N; i += 36) { const zn = T.ZONE[i]; if (zn === 4 || zn === 5 || zn === 3) continue; for (const sd of [-1, 1]) { if ((i / 36 | 0) % 2 === (sd > 0 ? 0 : 1)) continue; const [x, y, z] = T.at(i, sd * (BW + 0.6)); for (let k = 0; k < 3; k++) bal.push({ x: x + (k - 1) * 0.35, y: y + 3.1 + (k % 2) * 0.45, z: z + (k - 1) * 0.2, s: 0.42, sy: 0.5, c: k + i }); } }
+    const balIM = inst(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshPhysicalMaterial({ roughness: 0.25, clearcoat: 1 }), bal, { colors: (k, o) => ['#ff6f91', '#ffd23f', '#4cc9ff', '#35d6a0', '#c084fc'][o.c % 5] });
+    const strings = bal.map(o => ({ x: o.x, y: o.y - 1.6, z: o.z, s: 1 }));
+    inst(new THREE.CylinderGeometry(0.015, 0.015, 2.2, 3).translate(0, 0.4, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }), strings, { cast: false });
+    { const q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(); W.anim.push((dt, t) => { if ((t * 30 | 0) % 2) return; bal.forEach((o, k) => { p.set(o.x + Math.sin(t * 1.3 + k) * 0.12, o.y + Math.sin(t * 1.7 + k * 0.7) * 0.1, o.z); e.set(0, 0, Math.sin(t + k) * 0.1); q.setFromEuler(e); sc.set(o.s, o.sy, o.s); m4.compose(p, q, sc); balIM.setMatrixAt(k, m4); }); balIM.instanceMatrix.needsUpdate = true; }); }
+  }
+
   // ---------------- grass ----------------
   onStage('잔디 깎는 중');
   {

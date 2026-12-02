@@ -12,28 +12,34 @@ export const sIdx = d => Math.round(d / SEG);
 export const along = (a, b) => wi(b - a + N / 2) - N / 2;
 
 export function buildAgility(scene, W) {
-  const A = { hurdles: [], poles: [], treats: [] };
+  const A = { hurdles: [], treats: [], flags: [] };
   const plastic = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45 });
   const put = (o, i, lat, dy = 0, face = 0) => { const [x, y, z] = T.at(i, lat, dy); o.position.set(x, y, z); o.rotation.y = T.heading(i) + face; scene.add(o); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
 
-  // ---- hurdles (bar jumps) across the full road ----
-  const barMat = new THREE.MeshStandardMaterial({ map: stripes('#e8453c', '#ffffff', 10), roughness: 0.4 });
-  const wing = new THREE.Group();
-  { const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.2, 0.35).translate(0, 1.1, 0), plastic('#2f6fe0')); wing.add(p); const pan = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 1.6).translate(0, 1.1, 0), plastic('#ffd23f')); wing.add(pan); }
-  for (const i of [480, 505, 1200, 1225, 2060, 2085]) {
-    const g = new THREE.Group();
-    const w = T.ROAD + 1.4;
-    for (const s of [-1, 1]) { const wg = wing.clone(); wg.position.x = s * w; g.add(wg); }
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2 * w, 10).rotateZ(Math.PI / 2), barMat); bar.position.y = 0.85; g.add(bar);
-    const pivot = new THREE.Group(); g.add(pivot); pivot.position.set(w, 0.85, 0); g.remove(bar); bar.position.set(-w, 0, 0); pivot.add(bar);
+  // ---- hurdles: one per spot, tall and bright, with a sign and chevrons painted on the road before it ----
+  const barMat = new THREE.MeshStandardMaterial({ map: stripes('#ff3b30', '#ffffff', 12), emissive: '#ff2a1a', emissiveIntensity: 0.35, roughness: 0.35 });
+  const postMat = new THREE.MeshStandardMaterial({ map: stripes('#ffd23f', '#241b2f', 3), roughness: 0.45 });
+  postMat.map.rotation = Math.PI / 2; postMat.map.repeat.set(1, 5);
+  const flagMat = new THREE.MeshStandardMaterial({ color: '#ff6f91', side: THREE.DoubleSide, roughness: 0.6 });
+  const signTex = tex(canvas(1024, 160, g => { g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#241b2f'; for (let x = -40; x < 1024; x += 80) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 40, 0); g.lineTo(x + 10, 160); g.lineTo(x - 30, 160); g.fill(); } g.fillStyle = '#241b2f'; g.fillRect(150, 18, 724, 124); g.fillStyle = '#ffffff'; g.font = '96px "Black Han Sans", Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('▲ 허들 점프! ▲', 512, 84); }));
+  const chevTex = tex(canvas(256, 256, g => { g.clearRect(0, 0, 256, 256); g.fillStyle = 'rgba(255,210,63,.95)'; for (let k = 0; k < 2; k++) { const y = 40 + k * 110; g.beginPath(); g.moveTo(20, y + 70); g.lineTo(128, y); g.lineTo(236, y + 70); g.lineTo(236, y + 100); g.lineTo(128, y + 34); g.lineTo(20, y + 100); g.closePath(); g.fill(); } }));
+  const chevMat = new THREE.MeshStandardMaterial({ map: chevTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, roughness: 0.7 });
+  const HB = 1.25; // bar height: the jump clears it easily
+  for (const i of [150, 1330, 2080]) {
+    const g = new THREE.Group(), w = T.ROAD + 1.4;
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 10.4, 12).translate(0, 5.2, 0), postMat); post.position.x = s * w; g.add(post);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), plastic('#ff6f91')); cap.position.set(s * w, 10.5, 0); g.add(cap);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0).translate(0.8, 0, 0), flagMat); flag.position.set(s * w, 9.8, 0); flag.rotation.y = s > 0 ? Math.PI : 0; g.add(flag); A.flags.push(flag);
+      const cup = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, 0.5), plastic('#241b2f')); cup.position.set(s * (w - 0.2), HB - 0.2, 0); g.add(cup);
+    }
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2 * w, 2 * w * 160 / 1024), new THREE.MeshStandardMaterial({ map: signTex, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: signTex, emissiveIntensity: 0.25 })); sign.position.y = 8.6; sign.rotation.y = Math.PI; g.add(sign);
+    const pivot = new THREE.Group(); pivot.position.set(w, HB, 0); g.add(pivot);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 2 * w, 16).rotateZ(Math.PI / 2), barMat); bar.position.set(-w, 0, 0); pivot.add(bar);
+    for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.16, HB, 0.16).translate(0, HB / 2, 0), plastic('#ffffff')); st.position.set(s * (w - 0.6), 0, 0.35); g.add(st); }
     put(g, i, 0); A.hurdles.push({ idx: i, pivot, down: 0 });
+    for (const d of [14, 26, 38]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), chevMat); const j = wi(i - sIdx(d)); const [x, y, z] = T.at(j, 0, 0.09); c.position.set(x, y, z); c.rotation.y = T.heading(j); scene.add(c); }
   }
-
-  // ---- weave poles on the main straight ----
-  const poleG = new THREE.CylinderGeometry(0.14, 0.14, 2.6, 10).translate(0, 1.3, 0), poleM = new THREE.MeshStandardMaterial({ map: stripes('#ffffff', '#35d6a0', 6), roughness: 0.4 });
-  poleM.map.repeat.set(1, 6); poleM.map.rotation = Math.PI / 2;
-  for (let k = 0; k < 10; k++) { const i = 92 + sIdx(4.2) * k; const m = new THREE.Mesh(poleG, poleM); const base = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.45, 0.12, 14), plastic('#241b2f')); const g = new THREE.Group(); g.add(m, base); put(g, i, 0); A.poles.push({ idx: i, g, wob: 0 }); }
-  { const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4), new THREE.MeshStandardMaterial({ map: tex(canvas(512, 128, g => { g.fillStyle = '#35d6a0'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#241b2f'; g.font = '68px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('위브 폴 ↯ 지그재그!', 256, 68); })), side: THREE.DoubleSide })); const g = new THREE.Group(); sign.position.y = 3.6; g.add(sign); put(g, 80, -(T.ROAD + 3), 0, Math.PI); }
 
   // ---- tyre jump: a hoop hanging in the ramp's flight path ----
   const hi = wi(T.JUMP + sIdx(19)), hoopY = CY[T.JUMP] + 6.0;
@@ -60,24 +66,17 @@ export function buildAgility(scene, W) {
     A.aframe = { idx: ai, len: sIdx(aLen), h: aH, w: aW };
   }
 
-  // ---- crinkle tunnel in the park's left lane ----
-  {
-    const t0 = 352, tl = sIdx(20), lat0 = -6.5, R = 2.4;
-    const pos = [], uv = [], ix = [], S = 28;
-    for (let k = 0; k <= tl; k++) { const i = wi(t0 + k); for (let s = 0; s <= S; s++) { const a = (s / S) * Math.PI * 2, l = lat0 + Math.cos(a) * R, y = Math.sin(a) * R + R - 0.2 + Math.sin(k * 1.1) * 0.06; pos.push(CX[i] + RX[i] * l, CY[i] + y, CZ[i] + RZ[i] * l); uv.push(s / S * 6, k / tl * 8); } if (k < tl) for (let s = 0; s < S; s++) { const q = k * (S + 1) + s; ix.push(q, q + S + 1, q + 1, q + 1, q + S + 1, q + S + 2); } }
-    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(ix); gg.computeVertexNormals();
-    const ring = tex(canvas(16, 64, g2 => { const c = ['#ff6f91', '#f2b630', '#35d6a0', '#7dd3fc']; for (let k = 0; k < 4; k++) { g2.fillStyle = c[k]; g2.fillRect(0, k * 16, 16, 16); } g2.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < 64; y += 4) g2.fillRect(0, y, 16, 1); }));
-    const m = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: ring, roughness: 0.55, side: THREE.DoubleSide, transparent: true, opacity: 1 })); m.castShadow = true; m.receiveShadow = true; scene.add(m);
-    A.tunnel = { i0: t0, len: tl, lat: lat0, r: R, m };
-  }
-
-  // ---- collectible treats (little golden bones) ----
-  const boneG = mergeGeometries([new THREE.CylinderGeometry(0.13, 0.13, 0.8, 8).rotateZ(Math.PI / 2), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => new THREE.SphereGeometry(0.19, 10, 8).translate(a * 0.42, b * 0.12, 0))]);
+  // ---- collectible bones: fill the zoomies gauge ----
+  const boneG = mergeGeometries([new THREE.CylinderGeometry(0.2, 0.2, 1.2, 10).rotateZ(Math.PI / 2), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => new THREE.SphereGeometry(0.29, 12, 10).translate(a * 0.62, b * 0.18, 0))]);
   const spots = [];
-  for (const [i0, pat] of [[250, 0], [600, 1], [840, 2], [1040, 0], [1300, 1], [1700, 2], [1960, 0], [2250, 1]]) for (let k = 0; k < 5; k++) { const i = wi(i0 + sIdx(4) * k), lat = pat === 0 ? 0 : pat === 1 ? Math.sin(k / 4 * Math.PI) * 6 - 3 : (k - 2) * 2.5; spots.push({ i, lat }); }
-  const trMesh = new THREE.InstancedMesh(boneG, new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: '#ff9f1c', emissiveIntensity: 1.6, roughness: 0.35, metalness: 0.3 }), spots.length);
+  // [start index, pattern]: 0 centre line, 1 sweeping arc, 2 diagonal, 3 left lane, 4 right lane
+  for (const [i0, pat] of [[40, 3], [318, 0], [560, 1], [860, 2], [1060, 4], [1160, 0], [1520, 1], [1700, 2], [1938, 0], [2200, 1]]) for (let k = 0; k < 5; k++) {
+    const i = wi(i0 + sIdx(4.5) * k), lat = pat === 0 ? 0 : pat === 1 ? Math.sin(k / 4 * Math.PI) * 7 - 3.5 : pat === 2 ? (k - 2) * 2.8 : pat === 3 ? -7 : 7; spots.push({ i, lat }); }
+  const trMesh = new THREE.InstancedMesh(boneG, new THREE.MeshStandardMaterial({ color: '#fff1c9', emissive: '#ffb02e', emissiveIntensity: 1.1, roughness: 0.35 }), spots.length);
   trMesh.castShadow = true; scene.add(trMesh);
-  spots.forEach(s => { const [x, y, z] = T.at(s.i, s.lat); A.treats.push({ x, y: y + 1.2, z, t: 0 }); });
+  const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: tex(canvas(64, 64, g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,220,120,.9)'); r.addColorStop(1, 'rgba(255,180,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), spots.length);
+  halo.frustumCulled = false; scene.add(halo);
+  spots.forEach(s => { const [x, y, z] = T.at(s.i, s.lat); A.treats.push({ x, y: y + 1.3, z, t: 0 }); });
 
   // ---- lure: a plush bunny on the inside rail, pulling the pack ----
   {
@@ -97,12 +96,13 @@ export function buildAgility(scene, W) {
 
   // ---------- runtime ----------
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), s0 = new THREE.Vector3(0, 0, 0);
+  let cam = null; A.setCamera = c => (cam = c);
   A.update = (dt, t, leadIdx, playerIdx) => {
-    { const tn = A.tunnel, near = playerIdx != null && along(tn.i0, playerIdx) > -30 && along(tn.i0, playerIdx) < tn.len + 4; tn.m.material.opacity = lerp(tn.m.material.opacity, near ? 0.35 : 1, clamp(dt * 6, 0, 1)); tn.m.material.depthWrite = tn.m.material.opacity > 0.95; }
     for (const h of A.hurdles) { h.down = Math.max(0, h.down - dt); h.pivot.rotation.z = lerp(h.pivot.rotation.z, h.down > 0 ? 1.25 : 0, clamp(dt * 8, 0, 1)); }
-    for (const p of A.poles) { p.wob *= Math.pow(0.02, dt); p.g.rotation.z = Math.sin(t * 20) * p.wob; }
-    A.treats.forEach((tr, k) => { if (tr.t > 0) tr.t -= dt; e.set(0, t * 2 + k, Math.sin(t * 3 + k) * 0.3); q.setFromEuler(e); v.set(tr.x, tr.y + Math.sin(t * 3 + k) * 0.2, tr.z); m4.compose(v, q, tr.t > 0 ? s0 : s1); trMesh.setMatrixAt(k, m4); });
-    trMesh.instanceMatrix.needsUpdate = true;
+    A.flags.forEach((f, k) => { f.rotation.x = Math.sin(t * 5 + k) * 0.25; f.scale.y = 1 + Math.sin(t * 7 + k * 2) * 0.08; });
+    const cq = cam ? cam.quaternion : q;
+    A.treats.forEach((tr, k) => { if (tr.t > 0) tr.t -= dt; const sc = tr.t > 0 ? s0 : s1; e.set(0, t * 2 + k, Math.sin(t * 3 + k) * 0.3); q.setFromEuler(e); v.set(tr.x, tr.y + Math.sin(t * 3 + k) * 0.2, tr.z); m4.compose(v, q, sc); trMesh.setMatrixAt(k, m4); m4.compose(v, cq, sc); halo.setMatrixAt(k, m4); });
+    trMesh.instanceMatrix.needsUpdate = true; halo.instanceMatrix.needsUpdate = true;
     const L = A.lure, target = leadIdx == null ? 30 : leadIdx + sIdx(32);
     L.idx = lerp(L.idx, L.idx + along(Math.round(L.idx) % N, wi(target)), clamp(dt * 3, 0, 1));
     const [x, y, z] = T.at(wi(L.idx), L.lat); L.g.position.set(x, y + 1.1 + Math.abs(Math.sin(t * 9)) * 0.25, z); L.g.rotation.set(0, T.heading(wi(Math.round(L.idx))), 0);
