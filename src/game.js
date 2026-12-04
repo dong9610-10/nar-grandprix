@@ -4,6 +4,7 @@ import { clamp, lerp, wrapA, TAU, canvas, tex } from './util.js';
 import { sfx, bark, yip, whine, howl, pant, paw, whistle, cheer, ambience } from './audio.js';
 import { buildAgility, along, sIdx } from './agility.js';
 import { buildFun } from './fun.js';
+import { batchStatic } from './batch.js';
 import { CHARS } from './dogs.js';
 import { animateRunner } from './runner.js';
 import { M } from './mats.js';
@@ -32,6 +33,7 @@ export function createGame(R, W, KV, ui) {
   const scene = R.scene, camera = R.camera;
   const AG = buildAgility(scene, W); AG.setCamera(camera);
   const FUN = buildFun(scene, W);
+  const BATCH = batchStatic(scene); console.log('static batch', BATCH.before, '->', BATCH.after, 'lod', BATCH.lod);
   const PITCH = { nar: 0.95, bori: 1.1, kong: 1.15, daun: 1.08, choco: 1.0, gureum: 1.35, jeom: 0.9, kkami: 0.78, happy: 1.0 };
   const surfaceOf = k => !k.onRoad ? 'grass' : ({ 3: 'brick', 4: 'planks', 5: 'mat' })[T.ZONE[k.idx]] || 'asphalt';
   // ---------- particles ----------
@@ -40,10 +42,12 @@ export function createGame(R, W, KV, ui) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4));
     const m = new THREE.PointsMaterial({ size, map: tex(canvas(64, 64, texDraw)), vertexColors: true, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, sizeAttenuation: true });
     const p = new THREE.Points(g, m); p.frustumCulled = false; scene.add(p);
-    const parts = Array.from({ length: max }, () => ({ life: 0 })); let head = 0; const c = new THREE.Color();
+    const parts = Array.from({ length: max }, () => ({ life: 0 })); let head = 0, alive = 0, idle = false; const c = new THREE.Color();
     return {
-      emit(x, y, z, vx, vy, vz, life, colr, a = 1, grav = 6) { const q = parts[head]; head = (head + 1) % max; c.set(colr); Object.assign(q, { x, y, z, vx, vy, vz, life, max: life, r: c.r, g: c.g, b: c.b, a, grav }); },
+      emit(x, y, z, vx, vy, vz, life, colr, a = 1, grav = 6) { const q = parts[head]; head = (head + 1) % max; c.set(colr); Object.assign(q, { x, y, z, vx, vy, vz, life, max: life, r: c.r, g: c.g, b: c.b, a, grav }); alive = Math.max(alive, life); },
       update(dt) {
+        if (alive <= 0) { if (!idle) { idle = true; for (let i = 0; i < max; i++) { pos[i * 3 + 1] = -999; col[i * 4 + 3] = 0; } g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; } return; }
+        alive -= dt; idle = false;
         for (let i = 0; i < max; i++) {
           const q = parts[i], j = i * 3, k = i * 4;
           if (q.life > 0) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vy -= q.grav * dt; const f = Math.max(q.life / q.max, 0); pos[j] = q.x; pos[j + 1] = q.y; pos[j + 2] = q.z; col[k] = q.r; col[k + 1] = q.g; col[k + 2] = q.b; col[k + 3] = f * q.a; }
@@ -512,11 +516,15 @@ export function createGame(R, W, KV, ui) {
 
   // big furry props: only draw their shells when the camera is near enough to see fur
   const wp = new THREE.Vector3();
+  let cullN = 0;
   function cullProps() {
+    if (W.cullChunks) W.cullChunks(camera.position);
+    if ((cullN = (cullN + 1) % 3) === 0) BATCH.cullFar(camera.position);
     for (const f of W.fur) { f.getWorldPosition(wp); const s = f.parent ? f.parent.scale.x : 1; f.visible = R.q.fur > 0 && camera.position.distanceTo(wp) < f.userData.U.uFade.value + s * 2; }
   }
   // ---------- living-track hooks ----------
   const funHooks = {
+    cam: camera.position,
     near: (i, r) => G.state !== 'menu' && G.player ? Math.abs(along(G.player.idx, i)) * SEG < r : false,
     splash(k, kind) {
       k.boost = Math.max(k.boost, 0.8);
@@ -565,7 +573,8 @@ export function createGame(R, W, KV, ui) {
     { const lead = G.state === 'race' || G.state === 'finished' ? G.karts.find(k => k.rank === 0) : null; crown.visible = !!lead; if (lead) { crown.position.set(lead.x, lead.y + (lead.c.glbH || 2.4) * 1.5 * (lead.v.root.scale.x / lead.v.baseScale) + 1.1 + Math.sin(t * 3) * 0.12, lead.z); crown.rotation.y = t * 1.5; } }
     // fur only close to the camera
     const fq = R.q.fur;
-    { const nmax = R.qKey === 'high' ? 8 : R.qKey === 'mid' ? 3 : 0, ds = G.karts.map(k => [camera.position.distanceTo(k.v.root.position), k]).sort((a, b) => a[0] - b[0]); ds.forEach(([d, k], i) => k.v.fur.setLayers(i < nmax && d < 22 ? fq : 0)); }
+    // fur shells only on the few dogs closest to the camera; the nearest gets the full count
+    { const nmax = R.q.furDogs || 0, ds = G.karts.map(k => [camera.position.distanceTo(k.v.root.position), k]).sort((a, b) => a[0] - b[0]); ds.forEach(([d, k], i) => k.v.fur.setLayers(i < nmax && d < 20 ? (i === 0 ? fq : Math.ceil(fq / 2)) : 0)); }
     updateCamera(dt, t);
     cullProps();
     const p = G.player; return { speed: G.state === 'race' ? clamp(Math.abs(p.speed) / 55, 0, 1) : 0, boost: G.state === 'race' && (p.boost > 0 || p.zoom > 0) ? 1 : 0 };

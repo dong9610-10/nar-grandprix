@@ -93,7 +93,7 @@ import { createMP } from './mp.js';
   $('#diff').querySelectorAll('.seg').forEach(b => (b.onclick = () => { diff = b.dataset.d; save(); updMenu(); }));
   $('#qual').innerHTML = Object.keys(QUALITY).map(k => `<button class="seg" data-q="${k}">${QUALITY[k].n}</button>`).join('');
   $('#qual').querySelectorAll('.seg').forEach(b => (b.onclick = () => { qual = b.dataset.q; save(); R.setQuality(qual); applyQuality(); updMenu(); }));
-  function applyQuality() { if (W && W.veg) W.veg.forEach(m => { m.castShadow = qual === 'high'; }); if (W && W.grass) { W.grass.count = Math.round(W.grassMax * R.q.grass); } if (W) W.fur.forEach(f => { f.count = Math.max(R.q.fur, 4); }); }
+  function applyQuality() { if (W && W.veg) W.veg.forEach(g => g.traverse(m => { if (m.isInstancedMesh) m.castShadow = qual === 'high' && g.castShadowDefault; })); if (W && W.grass) W.grass.userData.chunks.forEach(c => { c.count = Math.round(c.userData.max * R.q.grass); }); if (W) W.fur.forEach(f => { f.count = Math.max(R.q.fur, 4); }); }
   function updMenu() {
     const c = CHARS[sel];
     $('#iName').innerHTML = `${c.name}<span>${c.breed}</span>`; $('#iDesc').textContent = c.desc;
@@ -237,24 +237,30 @@ import { createMP } from './mp.js';
   for (let i = 0; i < T.N; i++) { minX = Math.min(minX, T.CX[i]); maxX = Math.max(maxX, T.CX[i]); minZ = Math.min(minZ, T.CZ[i]); maxZ = Math.max(maxZ, T.CZ[i]); }
   const msc = 236 / Math.max(maxX - minX, maxZ - minZ), mox = (280 - (maxX - minX) * msc) / 2, moz = (280 - (maxZ - minZ) * msc) / 2;
   const mp = (x, z) => [mox + (x - minX) * msc, 280 - (moz + (z - minZ) * msc)];
+  let miniBase = null;
   function drawMini() {
-    mg.clearRect(0, 0, 280, 280); mg.lineJoin = 'round'; mg.beginPath();
-    for (let i = 0; i <= T.N; i += 8) { const [x, y] = mp(T.CX[i % T.N], T.CZ[i % T.N]); i ? mg.lineTo(x, y) : mg.moveTo(x, y); }
-    mg.closePath(); mg.strokeStyle = 'rgba(255,255,255,.25)'; mg.lineWidth = 16; mg.stroke(); mg.strokeStyle = '#ffffff'; mg.lineWidth = 6; mg.stroke();
-    const [sx, sy] = mp(T.CX[0], T.CZ[0]); mg.fillStyle = '#f2b630'; mg.fillRect(sx - 7, sy - 3, 14, 6);
+    if (!miniBase) { miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = 280; const b = miniBase.getContext('2d'); b.lineJoin = 'round'; b.beginPath();
+      for (let i = 0; i <= T.N; i += 8) { const [x, y] = mp(T.CX[i % T.N], T.CZ[i % T.N]); i ? b.lineTo(x, y) : b.moveTo(x, y); }
+      b.closePath(); b.strokeStyle = 'rgba(255,255,255,.25)'; b.lineWidth = 16; b.stroke(); b.strokeStyle = '#ffffff'; b.lineWidth = 6; b.stroke();
+      const [sx, sy] = mp(T.CX[0], T.CZ[0]); b.fillStyle = '#f2b630'; b.fillRect(sx - 7, sy - 3, 14, 6); }
+    mg.clearRect(0, 0, 280, 280); mg.drawImage(miniBase, 0, 0);
     for (const k of G.karts.slice().sort((a, b) => a.isP - b.isP)) { const [x, y] = mp(k.x, k.z); mg.beginPath(); mg.arc(x, y, k.isP ? 12 : 8, 0, Math.PI * 2); mg.fillStyle = k.c.kart; mg.fill(); mg.lineWidth = k.isP ? 5 : 2; mg.strokeStyle = k.isP ? '#fff' : '#241b2f'; mg.stroke(); }
   }
   const spc = $('#speedo'), sg = spc.getContext('2d');
+  let speedoBase = null, speedoKey = '';
   function drawSpeedo(p) {
     const W2 = 400, cx = 200, cy = 210, R0 = 160, a0 = Math.PI * 0.78, a1 = Math.PI * 2.22, kmh = Math.abs(p.speed) * 1.6, f = clamp(kmh / 110, 0, 1);
-    sg.clearRect(0, 0, W2, W2);
-    sg.beginPath(); sg.arc(cx, cy, R0 + 22, 0, Math.PI * 2); sg.fillStyle = 'rgba(18,14,28,.72)'; sg.fill();
-    sg.lineCap = 'round'; sg.lineWidth = 20; sg.strokeStyle = 'rgba(255,255,255,.14)'; sg.beginPath(); sg.arc(cx, cy, R0, a0, a1); sg.stroke();
+    const ch = p.drift ? clamp(p.charge / 2.1, 0, 1) : 0, cc = p.charge > 2.1 ? '#ff8a00' : p.charge > 1 ? '#4cc9ff' : '#ffffff';
+    const key = Math.round(kmh) + '|' + Math.round(ch * 40) + cc + (p.boost > 0 || p.zoom > 0); if (key === speedoKey) return; speedoKey = key;
+    if (!speedoBase) { speedoBase = document.createElement('canvas'); speedoBase.width = speedoBase.height = W2; const b = speedoBase.getContext('2d');
+      b.beginPath(); b.arc(cx, cy, R0 + 22, 0, Math.PI * 2); b.fillStyle = 'rgba(18,14,28,.72)'; b.fill();
+      b.lineCap = 'round'; b.lineWidth = 20; b.strokeStyle = 'rgba(255,255,255,.14)'; b.beginPath(); b.arc(cx, cy, R0, a0, a1); b.stroke();
+      b.lineWidth = 4; b.strokeStyle = 'rgba(255,255,255,.6)';
+      for (let i = 0; i <= 11; i++) { const a = a0 + (a1 - a0) * i / 11, r1 = R0 - 26, r2 = R0 - (i % 2 ? 34 : 42); b.beginPath(); b.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); b.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); b.stroke(); } }
+    sg.clearRect(0, 0, W2, W2); sg.drawImage(speedoBase, 0, 0);
+    sg.lineCap = 'round'; sg.lineWidth = 20;
     const gr = sg.createLinearGradient(40, 0, 360, 0); gr.addColorStop(0, '#35d6a0'); gr.addColorStop(0.6, '#f2b630'); gr.addColorStop(1, '#ff6f91');
     sg.strokeStyle = gr; sg.beginPath(); sg.arc(cx, cy, R0, a0, a0 + (a1 - a0) * Math.max(f, 0.001)); sg.stroke();
-    sg.lineWidth = 4; sg.strokeStyle = 'rgba(255,255,255,.6)';
-    for (let i = 0; i <= 11; i++) { const a = a0 + (a1 - a0) * i / 11, r1 = R0 - 26, r2 = R0 - (i % 2 ? 34 : 42); sg.beginPath(); sg.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); sg.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); sg.stroke(); }
-    const ch = p.drift ? clamp(p.charge / 2.1, 0, 1) : 0, cc = p.charge > 2.1 ? '#ff8a00' : p.charge > 1 ? '#4cc9ff' : '#ffffff';
     if (ch > 0) { sg.lineWidth = 10; sg.strokeStyle = cc; sg.beginPath(); sg.arc(cx, cy, R0 - 58, a0, a0 + (a1 - a0) * ch); sg.stroke(); }
     const boost = p.boost > 0 || p.zoom > 0;
     sg.fillStyle = boost ? '#ffd23f' : '#ffffff'; sg.textAlign = 'center'; sg.font = 'italic 112px "Black Han Sans", Jua, sans-serif'; sg.fillText(String(Math.round(kmh)), cx, cy + 34);
@@ -262,16 +268,17 @@ import { createMP } from './mp.js';
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
-  let lastHud = {};
+  let lastHud = {}, hudTick = 0;
   function hud() {
     const p = G.player, l = `LAP ${clamp(p.lap + 1, 1, LAPS)}/${LAPS}`;
     if (lastHud.l !== l) { $('#lapTxt').textContent = l; lastHud.l = l; }
-    $('#timeTxt').textContent = fmt(p.fin ? p.finT : G.raceT);
+    hudTick = (hudTick + 1) % 3; const slow = hudTick === 0;
+    if (slow) $('#timeTxt').textContent = fmt(p.fin ? p.finT : G.raceT);
     const best = p.lapT.length ? fmt(Math.min(...p.lapT)) : '--:--.--'; if (lastHud.b !== best) { $('#bestTxt').textContent = best; lastHud.b = best; }
     const r = p.rank + 1; if (lastHud.r !== r) { $('#pos b').textContent = r; lastHud.r = r; }
     if (lastHud.tr !== p.treats) { drawBones(p.treats); lastHud.tr = p.treats; }
     const jh = G.state === 'race' ? G.jumpHint || 0 : 0; if (lastHud.jh !== jh) { lastHud.jh = jh; $('#touch .tb.big').classList.toggle('hint', jh > 0); $('#jumpHint').hidden = jh !== 2; }
-    drawMini(); drawSpeedo(p);
+    if (slow) drawMini(); drawSpeedo(p);
     if (p.roll > 0 && Math.floor(G.raceT * 14) !== rollIcon) { rollIcon = Math.floor(G.raceT * 14); ui.item(p); sfx('tick'); }
   }
   function showResults() {

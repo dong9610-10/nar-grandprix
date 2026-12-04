@@ -26,7 +26,8 @@ export function buildFun(scene, W) {
   });
   const drops = new THREE.Points(dg, dmat); drops.frustumCulled = false; scene.add(drops);
   const D = Array.from({ length: DM }, () => ({ life: 0 })); let dh = 0;
-  const drop = (x, y, z, vx, vy, vz, life) => { const q = D[dh]; dh = (dh + 1) % DM; Object.assign(q, { x, y, z, vx, vy, vz, life, max: life }); };
+  let dAlive = 0, dIdle = false;
+  const drop = (x, y, z, vx, vy, vz, life) => { const q = D[dh]; dh = (dh + 1) % DM; Object.assign(q, { x, y, z, vx, vy, vz, life, max: life }); dAlive = Math.max(dAlive, life); };
 
   // ---------- lawn sprinklers (park) and an open fire hydrant (town) ----------
   const brass = std('#c99a3a', { metalness: 0.8, roughness: 0.3 }), green = std('#2f8f4e'), red = std('#d23b2f', { roughness: 0.45 });
@@ -36,7 +37,7 @@ export function buildFun(scene, W) {
       const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.3, 0.6), green); base.position.y = 0.15; g.add(base);
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.4, 10).rotateZ(Math.PI / 2), brass); tube.position.y = 0.55; g.add(tube);
       const hose = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.1, 6, 24, Math.PI * 1.3), std('#3aa655')); hose.rotation.x = Math.PI / 2; hose.position.set(0, 0.1, -1.4); g.add(hose);
-      F.water.push({ i, lat, sd, kind, g, tube, cd: new Map(), on: true, band: i });
+      tube.userData.dyn = true; F.water.push({ i, lat, sd, kind, g, tube, cd: new Map(), on: true, band: i });
     } else {
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.6, 16), red); body.position.y = 0.8; g.add(body);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 8, 0, TAU, 0, Math.PI / 2), red); cap.position.y = 1.6; g.add(cap);
@@ -54,14 +55,14 @@ export function buildFun(scene, W) {
   for (const [i, lat] of [[300, 6], [520, -6.5], [610, 4], [1960, -5], [2060, 6], [2240, -6]]) {
     const parts = [], c = new THREE.Color();
     for (let k = 0; k < 260; k++) { const a = rand() * TAU, r = Math.sqrt(rand()) * 2.8, h = Math.pow(1 - r / 2.8, 0.7) * 1.6 * (0.4 + rand() * 0.6); const lg = leafG.clone(); lg.rotateY(rand() * TAU); lg.rotateX((rand() - 0.5) * 1.2); lg.translate(Math.cos(a) * r, h + 0.05, Math.sin(a) * r); c.set(leafCols[k % 5]).multiplyScalar(0.8 + rand() * 0.4); const col = new Float32Array(lg.attributes.position.count * 3); for (let v = 0; v < col.length; v += 3) { col[v] = c.r; col[v + 1] = c.g; col[v + 2] = c.b; } lg.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(lg); }
-    const geo = mergeAll(parts), m = new THREE.Mesh(geo, pileMat); const [x, y, z] = T.at(i, lat); m.position.set(x, y, z); m.receiveShadow = true; scene.add(m);
+    const geo = mergeAll(parts), m = new THREE.Mesh(geo, pileMat); m.userData.dyn = true; const [x, y, z] = T.at(i, lat); m.position.set(x, y, z); m.receiveShadow = true; scene.add(m);
     F.leaves.push({ i, lat, x, y, z, m, t: 0 });
   }
   // flying leaves when a pile is scattered
   const LM = 260, lInst = new THREE.InstancedMesh(leafG, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: THREE.DoubleSide }), LM);
   lInst.frustumCulled = false; lInst.count = LM; scene.add(lInst);
   const LP = Array.from({ length: LM }, (_, k) => ({ life: 0, col: new THREE.Color(leafCols[k % 5]) })); let lh = 0;
-  LP.forEach((p, k) => lInst.setColorAt(k, p.col));
+  LP.forEach((p, k) => lInst.setColorAt(k, p.col)); let lAlive = 0, lIdle = false;
 
   // ---------- duck family crossing (lake) ----------
   {
@@ -76,7 +77,7 @@ export function buildFun(scene, W) {
       g.scale.setScalar(s); return shadow(g);
     };
     const fam = [duck(2.1, true), duck(1.2), duck(1.15), duck(1.1)];
-    fam.forEach(d => scene.add(d));
+    fam.forEach(d => { d.userData.dyn = true; scene.add(d); });
     // a warning sign before the crossing
     const sgn = new THREE.Group(), st = tex(canvas(256, 256, g => { g.translate(128, 128); g.rotate(Math.PI / 4); g.fillStyle = '#ffd23f'; g.strokeStyle = '#241b2f'; g.lineWidth = 12; g.fillRect(-80, -80, 160, 160); g.strokeRect(-80, -80, 160, 160); g.rotate(-Math.PI / 4); g.font = '84px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🦆', 0, 4); }));
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshStandardMaterial({ map: st, transparent: true, side: THREE.DoubleSide })); plate.position.y = 4; sgn.add(plate);
@@ -95,7 +96,7 @@ export function buildFun(scene, W) {
     for (const [i, kind, ph] of [[1690, 'yarn', 0], [1795, 'ball', 2.2]]) {
       const r = kind === 'yarn' ? 2.3 : 2.0;
       const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 22), new THREE.MeshPhysicalMaterial({ map: kind === 'yarn' ? yarn : ballTex, roughness: 1, sheen: 1, sheenColor: new THREE.Color(kind === 'yarn' ? '#ffb3c7' : '#f4ffb0') }));
-      scene.add(shadow(m));
+      m.userData.dyn = true; scene.add(shadow(m));
       if (kind === 'yarn') { const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [1, -0.4, 2], [-0.6, -1.0, 4], [0.5, -2.2, 6]].map(p => new THREE.Vector3(...p))), 30, 0.08, 6), std('#e5577a', { roughness: 1 })); m.add(tail); }
       F.balls.push({ i, r, m, ph, lat: 0, roll: 0, kind });
     }
@@ -110,7 +111,7 @@ export function buildFun(scene, W) {
     const env = new THREE.Mesh(new THREE.SphereGeometry(7, 24, 18).scale(1, 1.15, 1), new THREE.MeshStandardMaterial({ map: balloonTex(cols), roughness: 0.55 })); env.position.y = 9; g.add(env);
     const basket = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.1, 1.4, 12), std('#8a5a2b', { roughness: 0.95 })); g.add(basket);
     for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4, rope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 4.4, 4), M.darkMetal); rope.position.set(Math.cos(a) * 1.4, 2.6, Math.sin(a) * 1.4); g.add(rope); }
-    g.position.set(x, y, z); scene.add(g); F.balloons.push({ g, x, y, z, ph: rand() * TAU });
+    g.position.set(x, y, z); g.userData.dyn = true; scene.add(g); F.balloons.push({ g, x, y, z, ph: rand() * TAU });
   }
   // windmill on the hill
   {
@@ -118,7 +119,7 @@ export function buildFun(scene, W) {
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, 16, 10), std('#f3ead8', { roughness: 0.85 })); tower.position.y = 8; g.add(tower);
     const roof = new THREE.Mesh(new THREE.ConeGeometry(3, 4, 10), std('#b5452c')); roof.position.y = 18; g.add(roof);
     const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3, 0.3), std('#6b4423')); door.position.set(0, 1.5, 3.5); g.add(door);
-    const hub = new THREE.Group(); hub.position.set(0, 15, 3.2); g.add(hub);
+    const hub = new THREE.Group(); hub.position.set(0, 15, 3.2); hub.userData.dyn = true; g.add(hub);
     for (let k = 0; k < 4; k++) { const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; const sail = new THREE.Mesh(new THREE.BoxGeometry(2.4, 9, 0.15), std('#ffffff', { roughness: 0.9 })); sail.position.y = 5.6; arm.add(sail); const beam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 11, 0.35), std('#6b4423')); beam.position.y = 5; arm.add(beam); hub.add(arm); }
     g.position.set(x0, y - 0.5, z0); g.rotation.y = T.heading(i) + Math.PI / 2; scene.add(shadow(g)); F.windmill = hub;
   }
@@ -161,19 +162,21 @@ export function buildFun(scene, W) {
         hooks.splash(k, w.kind);
       }
     }
+    if (dAlive > 0 || !dIdle) { dIdle = dAlive <= 0; dAlive -= dt;
     for (let i = 0; i < DM; i++) { const q2 = D[i], j = i * 3; if (q2.life > 0) { q2.life -= dt; q2.vy -= 18 * dt; q2.x += q2.vx * dt; q2.y += q2.vy * dt; q2.z += q2.vz * dt; dpos[j] = q2.x; dpos[j + 1] = q2.y; dpos[j + 2] = q2.z; dalpha[i] = Math.min(1, q2.life / q2.max * 2); } else { dpos[j + 1] = -999; dalpha[i] = 0; } }
-    dg.attributes.position.needsUpdate = true; dg.attributes.alpha.needsUpdate = true;
+    dg.attributes.position.needsUpdate = true; dg.attributes.alpha.needsUpdate = true; }
     // leaf piles burst when a dog runs through
     for (const L of F.leaves) {
       if (L.t > 0) { L.t -= dt; const s = L.t > 9 ? 0.001 : Math.min(1, (9 - L.t) / 2); L.m.scale.set(1, Math.max(s, 0.001), 1); if (L.t <= 0) L.m.scale.set(1, 1, 1); continue; }
       for (const k of karts) if (Math.hypot(k.x - L.x, k.z - L.z) < 3.2 && !k.air) {
         L.t = 12; hooks.leaves(k);
-        if (hooks.near(L.i, 90)) for (let n = 0; n < 70; n++) { const p = LP[lh]; lh = (lh + 1) % LM; Object.assign(p, { x: L.x + (Math.random() - 0.5) * 3, y: L.y + 0.5, z: L.z + (Math.random() - 0.5) * 3, vx: (Math.random() - 0.5) * 9 + Math.sin(k.h) * k.speed * 0.25, vy: 5 + Math.random() * 7, vz: (Math.random() - 0.5) * 9 + Math.cos(k.h) * k.speed * 0.25, life: 2.2 + Math.random(), rx: Math.random() * TAU, ry: Math.random() * TAU, sp: (Math.random() - 0.5) * 12 }); }
+        if (hooks.near(L.i, 90)) for (let n = 0; n < 70; n++) { const p = LP[lh]; lh = (lh + 1) % LM; lAlive = 3.5; Object.assign(p, { x: L.x + (Math.random() - 0.5) * 3, y: L.y + 0.5, z: L.z + (Math.random() - 0.5) * 3, vx: (Math.random() - 0.5) * 9 + Math.sin(k.h) * k.speed * 0.25, vy: 5 + Math.random() * 7, vz: (Math.random() - 0.5) * 9 + Math.cos(k.h) * k.speed * 0.25, life: 2.2 + Math.random(), rx: Math.random() * TAU, ry: Math.random() * TAU, sp: (Math.random() - 0.5) * 12 }); }
         break;
       }
     }
+    if (lAlive > 0 || !lIdle) { lIdle = lAlive <= 0; lAlive -= dt;
     for (let k = 0; k < LM; k++) { const p = LP[k]; if (p.life > 0) { p.life -= dt; p.vy = Math.max(p.vy - 9 * dt, -2.2); p.vx *= Math.pow(0.4, dt); p.vz *= Math.pow(0.4, dt); p.x += (p.vx + Math.sin(t * 3 + k) * 1.2) * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.sp * dt; e.set(p.rx, p.ry + p.rx * 0.3, p.rx * 0.5); q.setFromEuler(e); v.set(p.x, p.y, p.z); m4.compose(v, q, s1); } else { v.set(0, -999, 0); m4.compose(v, q, s1); } lInst.setMatrixAt(k, m4); }
-    lInst.instanceMatrix.needsUpdate = true;
+    lInst.instanceMatrix.needsUpdate = true; }
     // ducks waddle across, wait, waddle back
     { const Dk = F.ducks, edge = T.ROAD + 5;
       if (Dk.wait > 0) Dk.wait -= dt; else { Dk.x += Dk.dir * dt * 2.2; if (Math.abs(Dk.x) > edge) { Dk.x = Math.sign(Dk.x) * edge; Dk.dir *= -1; Dk.wait = 3 + Math.random() * 3; } }
@@ -198,8 +201,8 @@ export function buildFun(scene, W) {
     for (const B of F.balloons) { B.g.position.set(B.x + Math.sin(t * 0.05 + B.ph) * 30, B.y + Math.sin(t * 0.3 + B.ph) * 3, B.z + Math.cos(t * 0.04 + B.ph) * 30); B.g.rotation.y = t * 0.05 + B.ph; }
     if (F.windmill) F.windmill.rotation.z = t * 0.6;
     { const Bd = F.birds; Bd.list.forEach((b, k) => { const c = b.f ? [-60, 70, 160] : [380, 60, -200], a = t * 0.12 + b.f * 2, r = 110; const fx = c[0] + Math.cos(a) * r, fz = c[2] + Math.sin(a) * r, dir = a + Math.PI / 2; const ox = b.o[0] * Math.cos(dir) - b.o[2] * Math.sin(dir), oz = b.o[0] * Math.sin(dir) * -1 + b.o[2] * Math.cos(dir) * -1; e.set(0, -dir, 0); q.setFromEuler(e); v.set(fx + ox, c[1] + b.o[1] + Math.sin(t + b.ph) * 1.5, fz + oz); const fl = 1 + Math.sin(t * 9 + b.ph) * 0.0; sv.set(1.4, 1.4 * (0.4 + 0.6 * Math.abs(Math.sin(t * 8 + b.ph))), 1.4); m4.compose(v, q, sv); Bd.m.setMatrixAt(k, m4); }); Bd.m.instanceMatrix.needsUpdate = true; }
-    { const Bf = F.bfly; Bf.list.forEach((b, k) => { const x = b.x + Math.sin(t * 0.7 + b.ph) * 2.5, y = b.y + Math.sin(t * 1.9 + b.ph) * 0.6, z = b.z + Math.cos(t * 0.6 + b.ph * 2) * 2.5, yaw = t * 0.7 + b.ph, flap = Math.sin(t * 18 + b.ph) * 1.1;
-      for (const s of [0, 1]) { e.set(0, yaw, s ? Math.PI - flap : flap, 'YXZ'); q.setFromEuler(e); v.set(x, y, z); m4.compose(v, q, s1); Bf.m.setMatrixAt(k * 2 + s, m4); } }); Bf.m.instanceMatrix.needsUpdate = true; }
+    if (((t * 60) | 0) % 2 === 0) { const Bf = F.bfly, cp = hooks.cam; let any = false; Bf.list.forEach((b, k) => { if (Bf.init && cp && Math.abs(b.x - cp.x) + Math.abs(b.z - cp.z) > 140) return; any = true; const x = b.x + Math.sin(t * 0.7 + b.ph) * 2.5, y = b.y + Math.sin(t * 1.9 + b.ph) * 0.6, z = b.z + Math.cos(t * 0.6 + b.ph * 2) * 2.5, yaw = t * 0.7 + b.ph, flap = Math.sin(t * 18 + b.ph) * 1.1;
+      for (const s of [0, 1]) { e.set(0, yaw, s ? Math.PI - flap : flap, 'YXZ'); q.setFromEuler(e); v.set(x, y, z); m4.compose(v, q, s1); Bf.m.setMatrixAt(k * 2 + s, m4); } }); if (any) Bf.m.instanceMatrix.needsUpdate = true; Bf.init = true; }
   };
   // AI hint: lateral spots to avoid near index i
   F.avoid = (idx) => {

@@ -30,11 +30,11 @@ export function buildAgility(scene, W) {
     for (const s of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 10.4, 12).translate(0, 5.2, 0), postMat); post.position.x = s * w; g.add(post);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), plastic('#ff6f91')); cap.position.set(s * w, 10.5, 0); g.add(cap);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0).translate(0.8, 0, 0), flagMat); flag.position.set(s * w, 9.8, 0); flag.rotation.y = s > 0 ? Math.PI : 0; g.add(flag); A.flags.push(flag);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0).translate(0.8, 0, 0), flagMat); flag.position.set(s * w, 9.8, 0); flag.rotation.y = s > 0 ? Math.PI : 0; flag.userData.dyn = true; g.add(flag); A.flags.push(flag);
       const cup = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, 0.5), plastic('#241b2f')); cup.position.set(s * (w - 0.2), HB - 0.2, 0); g.add(cup);
     }
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2 * w, 2 * w * 160 / 1024), new THREE.MeshStandardMaterial({ map: signTex, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: signTex, emissiveIntensity: 0.25 })); sign.position.y = 8.6; sign.rotation.y = Math.PI; g.add(sign);
-    const pivot = new THREE.Group(); pivot.position.set(w, HB, 0); g.add(pivot);
+    const pivot = new THREE.Group(); pivot.position.set(w, HB, 0); pivot.userData.dyn = true; g.add(pivot);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 2 * w, 16).rotateZ(Math.PI / 2), barMat); bar.position.set(-w, 0, 0); pivot.add(bar);
     for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.16, HB, 0.16).translate(0, HB / 2, 0), plastic('#ffffff')); st.position.set(s * (w - 0.6), 0, 0.35); g.add(st); }
     put(g, i, 0); A.hurdles.push({ idx: i, pivot, down: 0 });
@@ -67,7 +67,7 @@ export function buildAgility(scene, W) {
   }
 
   // ---- collectible bones: fill the zoomies gauge ----
-  const boneG = mergeGeometries([new THREE.CylinderGeometry(0.2, 0.2, 1.2, 10).rotateZ(Math.PI / 2), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => new THREE.SphereGeometry(0.29, 12, 10).translate(a * 0.62, b * 0.18, 0))]);
+  const boneG = mergeGeometries([new THREE.CylinderGeometry(0.2, 0.2, 1.2, 8, 1, true).rotateZ(Math.PI / 2), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => new THREE.SphereGeometry(0.29, 9, 7).translate(a * 0.62, b * 0.18, 0))]);
   const spots = [];
   // [start index, pattern]: 0 centre line, 1 sweeping arc, 2 diagonal, 3 left lane, 4 right lane
   for (const [i0, pat] of [[40, 3], [318, 0], [560, 1], [860, 2], [1060, 4], [1160, 0], [1520, 1], [1700, 2], [1938, 0], [2200, 1]]) for (let k = 0; k < 5; k++) {
@@ -87,7 +87,7 @@ export function buildAgility(scene, W) {
     for (const s of [-1, 1]) { const ey = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), M.pupil); ey.position.set(s * 0.22, 0.65, 1.18); bunny.add(ey); }
     const tail = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), white); tail.position.set(0, 0.15, -0.95); bunny.add(tail);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.12), M.chrome); arm.position.set(-0.9, -0.3, 0); bunny.add(arm);
-    bunny.traverse(m => { if (m.isMesh) m.castShadow = true; }); scene.add(bunny);
+    bunny.traverse(m => { if (m.isMesh) m.castShadow = true; }); bunny.userData.dyn = true; scene.add(bunny);
     const latR = -(T.WALL + 1.4);
     const P = []; for (let k = 0; k <= N; k += 6) { const i = k % N; P.push(new THREE.Vector3(CX[i] + RX[i] * latR, CY[i] + 0.9, CZ[i] + RZ[i] * latR)); }
     const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P, true), 1600, 0.1, 6, true), M.chrome); scene.add(rail);

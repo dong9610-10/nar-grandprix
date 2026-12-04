@@ -8,9 +8,9 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 
 export const QUALITY = {
-  low: { n: '낮음', pr: 1, shadow: 1024, bloom: false, ao: false, fur: 0, grass: 0.25, msaa: 0 },
-  mid: { n: '보통', pr: 1.5, shadow: 2048, bloom: true, ao: false, fur: 6, grass: 0.6, msaa: 2 },
-  high: { n: '높음', pr: 2, shadow: 4096, bloom: true, ao: true, fur: 10, grass: 1, msaa: 4 },
+  low: { n: '낮음', pr: 1, shadow: 1024, bloom: false, ao: false, fur: 0, grass: 0.35, msaa: 0, furDogs: 0 },
+  mid: { n: '보통', pr: 1.25, shadow: 2048, bloom: true, ao: false, fur: 5, grass: 0.6, msaa: 2, furDogs: 2 },
+  high: { n: '높음', pr: 1.5, shadow: 2048, bloom: true, ao: false, fur: 8, grass: 1, msaa: 4, furDogs: 3 },
 };
 
 const GradeShader = {
@@ -23,7 +23,8 @@ const GradeShader = {
     vec2 c=vUv-0.5; float r=length(c);
     float blur=uSpeed*0.35+uBoost*0.9;
     vec4 base=texture2D(tDiffuse,vUv); vec4 col=base;
-    if(blur>0.001){ vec4 acc=vec4(0.0); for(int i=0;i<8;i++){ float s=1.0-blur*0.014*float(i); acc+=texture2D(tDiffuse,0.5+c*s);} col=mix(base,acc/8.0,smoothstep(0.1,0.5,r)); }
+    float em=smoothstep(0.12,0.5,r);
+    if(blur>0.001 && em>0.0){ vec4 acc=vec4(0.0); for(int i=0;i<6;i++){ float s=1.0-blur*0.019*float(i); acc+=texture2D(tDiffuse,0.5+c*s);} col=mix(base,acc/6.0,em); }
     // chromatic fringe at the edges when boosting
     float ca=uBoost*0.006*smoothstep(0.2,0.6,r);
     if(ca>0.0){ col.r=texture2D(tDiffuse,vUv+c*ca).r; col.b=texture2D(tDiffuse,vUv-c*ca).b; }
@@ -66,7 +67,10 @@ export function createRenderer(canvas) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene(); envScene.add(sky);
   const env = pmrem.fromScene(envScene, 0.02).texture;
-  scene.add(sky); scene.environment = env;
+  // the sky never changes: bake it once into a cube map instead of running the scattering shader on every pixel each frame
+  const skyRT = new THREE.WebGLCubeRenderTarget(768, { type: THREE.HalfFloatType, generateMipmaps: false });
+  new THREE.CubeCamera(1, 5000, skyRT).update(renderer, envScene);
+  scene.background = skyRT.texture; scene.environment = env;
   scene.fog = new THREE.Fog('#d3d9dc', 340, 1800);
   scene.add(new THREE.HemisphereLight('#cfe6ff', '#5d7a3a', 0.35));
   const sun = new THREE.DirectionalLight('#ffd6a8', 4.8);
