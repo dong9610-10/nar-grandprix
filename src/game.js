@@ -27,14 +27,14 @@ export const ITEMS = {
   bubble: { t: 'def', n: '비눗방울 방패', d: '10초 동안 공격을 한 번 막아줘요', svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" fill="#bfe9ff" fill-opacity=".75" stroke="#241b2f" stroke-width="3"/><path d="M17 25a16 16 0 0 1 12-11" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="#fff"/><path d="M26 38c0-4 12-4 12 0" stroke="#ff6f91" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' },
   sniff: { t: 'def', n: '킁킁 코', d: '바로 앞 강아지의 아이템(없으면 뼈다귀)을 훔쳐와요', svg: '<svg viewBox="0 0 64 64"><path d="M32 18c14 0 24 6 24 16 0 9-10 14-24 14S8 43 8 34c0-10 10-16 24-16z" fill="#3a2e3f" stroke="#241b2f" stroke-width="3"/><ellipse cx="22" cy="35" rx="5" ry="7" fill="#0f0b12"/><ellipse cx="42" cy="35" rx="5" ry="7" fill="#0f0b12"/><path d="M20 25c4-2 8-2 10 0" stroke="#8a7a90" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M5 12l6 5M59 12l-6 5M32 3v8" stroke="#f2b630" stroke-width="3.5" stroke-linecap="round"/></svg>' },
   cloud: { t: 'dis', n: '목욕 비구름', d: '앞의 강아지 3마리 머리 위에 비가 내려 4초 동안 느려져요', svg: '<svg viewBox="0 0 64 64"><path d="M16 38a10 10 0 0 1 2-20 14 14 0 0 1 26-2 11 11 0 0 1 4 22z" fill="#cfd6e4" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><path d="M20 46l-3 9M32 46l-3 9M44 46l-3 9" stroke="#3aa0ff" stroke-width="4" stroke-linecap="round"/></svg>' },
-  whistle: { t: 'speed', n: '주인 휘파람', d: '주인이 불러요! 앞으로 70m 순간이동', svg: '<svg viewBox="0 0 64 64"><path d="M8 30h28a14 14 0 1 1-4 18H16a8 8 0 0 1-8-8z" fill="#c9d2dc" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="23" width="13" height="9" rx="2" fill="#c9d2dc" stroke="#241b2f" stroke-width="3"/><circle cx="44" cy="40" r="5" fill="#241b2f"/><path d="M40 15l4-8M50 20l8-6M54 30h8" stroke="#f2b630" stroke-width="3.5" stroke-linecap="round"/></svg>' },
+  whistle: { t: 'speed', n: '주인 휘파람', d: '주인이 불러요! 바로 앞 강아지 뒤까지 순간이동 (최대 35m, 추월은 못 해요)', svg: '<svg viewBox="0 0 64 64"><path d="M8 30h28a14 14 0 1 1-4 18H16a8 8 0 0 1-8-8z" fill="#c9d2dc" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="23" width="13" height="9" rx="2" fill="#c9d2dc" stroke="#241b2f" stroke-width="3"/><circle cx="44" cy="40" r="5" fill="#241b2f"/><path d="M40 15l4-8M50 20l8-6M54 30h8" stroke="#f2b630" stroke-width="3.5" stroke-linecap="round"/></svg>' },
   sausage: { t: 'trap', n: '소시지 미끼', d: '뒤에 놓으면 밟은 강아지가 멈춰서 먹느라 정신없어요', svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="46" rx="26" ry="8" fill="#fff8e7" stroke="#241b2f" stroke-width="3"/><path d="M12 36c4-14 36-14 40 0 2 6-4 8-8 4-6-6-18-6-24 0-4 4-10 2-8-4z" fill="#d9553a" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><path d="M22 30l4 3M32 28l3 3M41 30l3 3" stroke="#f2b630" stroke-width="2.5" stroke-linecap="round"/></svg>' },
 };
 export const ITAGS = { speed: ['속도', '#35d6a0'], atk: ['공격', '#ff6f91'], trap: ['함정', '#c27a3a'], dis: ['방해', '#7c4ddb'], def: ['방어·특수', '#3aa0ff'] };
 const IKEYS = Object.keys(ITEMS);
 function rollItem(r) { // r: 0 = leader .. 1 = last. Catch-up items only go to the back of the pack.
   const w = { mud: 18 * (1 - r) + 3, ball: 16 + 5 * (1 - r), squeak: 11 - 5 * r, bone: 12 + 8 * r, jerky: 2 + 16 * r, zoom: r > 0.45 ? 22 * (r - 0.4) : 0, squirrel: r > 0.25 ? 20 * (r - 0.2) : 0, bell: r > 0.55 ? 16 * (r - 0.5) : 0,
-    frisbee: 10 + 5 * (1 - r), bubble: 6 + 10 * (1 - r), sausage: 12 * (1 - r) + 2, sniff: r > 0.15 ? 10 : 3, cloud: r > 0.35 ? 16 * (r - 0.3) : 0, whistle: r > 0.6 ? 26 * (r - 0.55) : 0 };
+    frisbee: 10 + 5 * (1 - r), bubble: 6 + 10 * (1 - r), sausage: 12 * (1 - r) + 2, sniff: r > 0.15 ? 10 : 3, cloud: r > 0.35 ? 16 * (r - 0.3) : 0, whistle: r > 0.7 ? 16 * (r - 0.65) : 0 };
   let s = 0; for (const k in w) s += w[k]; let x = Math.random() * s; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return 'bone';
 }
 
@@ -231,7 +231,8 @@ export function createGame(R, W, KV, ui) {
       if (k.isP) { sfx('splash'); ui.flash(tg.length ? `비구름 → ${tg.map(o => o.c.name).join(', ')}` : '비구름!', 1, 1); }
     } else if (it === 'whistle') {
       const [ox, oy, oz] = [k.x, k.y, k.z];
-      let ni = k.idx + Math.round(70 / SEG); if (ni >= N - 2) ni = Math.max(k.idx, N - 3);
+      const ah = G.karts.find(o => o !== k && o.rank === k.rank - 1 && !o.fin), jm = ah ? clamp((ah.prog - k.prog) * LEN - 7, 0, 35) : 35;
+      let ni = k.idx + Math.round(jm / SEG); if (ni >= N - 2) ni = Math.max(k.idx, N - 3);
       const lat = clamp(k.lat, -T.ROAD + 2, T.ROAD - 2), [x, , z] = T.at(ni, lat);
       k.x = x; k.z = z; k.h = T.heading(ni); k.vx = Math.sin(k.h) * k.speed; k.vz = Math.cos(k.h) * k.speed; T.project(k); k.y = k.gPrev = groundY(k); k.vy = 0; k.air = false; k.boost = Math.max(k.boost, 0.8); k.drift = 0;
       for (const [px, py, pz] of [[ox, oy, oz], [k.x, k.y, k.z]]) if (Math.hypot(px - G.player.x, pz - G.player.z) < 80) for (let n = 0; n < 24; n++) sparks.emit(px, py + 1.5, pz, (Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8, 0.8, ['#ffffff', '#f2b630', '#7dd3fc'][n % 3]);
