@@ -8,27 +8,37 @@ import { batchStatic } from './batch.js';
 import { CHARS } from './dogs.js';
 import { animateRunner } from './runner.js';
 import { M } from './mats.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const { N, CX, CY, CZ, TX, TZ, RX, RZ, SEG, LEN, wi } = T;
 export const LAPS = 3;
 export const DIFF = { easy: { ai: 0.86, n: '쉬움' }, normal: { ai: 0.95, n: '보통' }, hard: { ai: 1.03, n: '어려움' } };
 
 export const ITEMS = {
-  bone: { n: '뼈다귀 부스트', d: '쓰면 잠깐 엄청 빨라져요', svg: '<svg viewBox="0 0 64 64"><path d="M18 26a7 7 0 1 1 8-8l14 14a7 7 0 1 1 8 8 7 7 0 1 1-8 8L26 34a7 7 0 1 1-8-8z" fill="#fff8e7" stroke="#241b2f" stroke-width="3"/></svg>' },
-  ball: { n: '테니스공', d: '바로 앞 강아지에게 날아가 맞혀요', svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#d7f23b" stroke="#241b2f" stroke-width="3"/><path d="M14 20c10 6 10 18 0 24M50 20c-10 6-10 18 0 24" fill="none" stroke="#fff" stroke-width="4"/></svg>' },
-  mud: { n: '진흙 웅덩이', d: '뒤에 떨어뜨려 따라오는 강아지를 미끄러뜨려요', svg: '<svg viewBox="0 0 64 64"><path d="M10 40c0-8 8-10 12-14 6-6 16-4 20 0 6 0 14 4 12 12 0 8-10 10-22 10S10 46 10 40z" fill="#7a4a24" stroke="#241b2f" stroke-width="3"/><circle cx="26" cy="36" r="4" fill="#a8703f"/><circle cx="40" cy="40" r="3" fill="#a8703f"/></svg>' },
-  jerky: { n: '육포 3개', d: '한 번 누를 때마다 짧게 빨라져요 (3번)', svg: '<svg viewBox="0 0 64 64"><g stroke="#241b2f" stroke-width="3" stroke-linejoin="round"><path d="M10 22l18-8 6 10-18 8z" fill="#a4512b"/><path d="M28 34l20-6 4 11-20 6z" fill="#b8612f"/><path d="M14 44l16-4 3 10-16 4z" fill="#933f22"/></g></svg>' },
-  squeak: { n: '삑삑이', d: '주변 강아지들을 깜짝 놀라게 해요', svg: '<svg viewBox="0 0 64 64"><ellipse cx="30" cy="36" rx="20" ry="16" fill="#ff6f91" stroke="#241b2f" stroke-width="3"/><circle cx="44" cy="22" r="10" fill="#ff6f91" stroke="#241b2f" stroke-width="3"/><path d="M53 22l8-3-7 7z" fill="#f2b630" stroke="#241b2f" stroke-width="2"/><circle cx="46" cy="20" r="2" fill="#241b2f"/></svg>' },
-  zoom: { n: '우다다!', d: '무적 질주! 부딪힌 강아지는 튕겨나가요', svg: '<svg viewBox="0 0 64 64"><path d="M36 4L14 36h14l-6 24 28-34H36z" fill="#f2b630" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/></svg>' },
-  squirrel: { n: '다람쥐', d: '1등 강아지에게 달려가서 정신 팔리게 해요', svg: '<svg viewBox="0 0 64 64"><path d="M40 52c14-2 20-16 14-28-4-8-14-8-16-2 6-2 10 4 8 10-2 8-10 10-14 8" fill="#c27a3a" stroke="#241b2f" stroke-width="3"/><ellipse cx="26" cy="40" rx="13" ry="12" fill="#a8622c" stroke="#241b2f" stroke-width="3"/><circle cx="20" cy="24" r="9" fill="#a8622c" stroke="#241b2f" stroke-width="3"/><path d="M14 17l-2-8 7 5zM24 15l2-8 3 8z" fill="#a8622c" stroke="#241b2f" stroke-width="2"/><circle cx="17" cy="23" r="2" fill="#241b2f"/><ellipse cx="26" cy="44" rx="6" ry="5" fill="#f1dcc0"/></svg>' },
-  bell: { n: '초인종 딩동', d: '앞에 있는 강아지들이 전부 멈춰서 짖어요', svg: '<svg viewBox="0 0 64 64"><path d="M32 8c-11 0-17 9-17 20v10l-6 8h46l-6-8V28c0-11-6-20-17-20z" fill="#f2b630" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="52" r="6" fill="#f2b630" stroke="#241b2f" stroke-width="3"/><path d="M8 18c-3 5-3 11 0 16M56 18c3 5 3 11 0 16" fill="none" stroke="#241b2f" stroke-width="3" stroke-linecap="round"/></svg>' },
+  bone: { t: 'speed', n: '뼈다귀 부스트', d: '쓰면 잠깐 엄청 빨라져요', svg: '<svg viewBox="0 0 64 64"><path d="M18 26a7 7 0 1 1 8-8l14 14a7 7 0 1 1 8 8 7 7 0 1 1-8 8L26 34a7 7 0 1 1-8-8z" fill="#fff8e7" stroke="#241b2f" stroke-width="3"/></svg>' },
+  ball: { t: 'atk', n: '테니스공', d: '바로 앞 강아지에게 날아가 맞혀요', svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#d7f23b" stroke="#241b2f" stroke-width="3"/><path d="M14 20c10 6 10 18 0 24M50 20c-10 6-10 18 0 24" fill="none" stroke="#fff" stroke-width="4"/></svg>' },
+  mud: { t: 'trap', n: '진흙 웅덩이', d: '뒤에 떨어뜨려 따라오는 강아지를 미끄러뜨려요', svg: '<svg viewBox="0 0 64 64"><path d="M10 40c0-8 8-10 12-14 6-6 16-4 20 0 6 0 14 4 12 12 0 8-10 10-22 10S10 46 10 40z" fill="#7a4a24" stroke="#241b2f" stroke-width="3"/><circle cx="26" cy="36" r="4" fill="#a8703f"/><circle cx="40" cy="40" r="3" fill="#a8703f"/></svg>' },
+  jerky: { t: 'speed', n: '육포 3개', d: '한 번 누를 때마다 짧게 빨라져요 (3번)', svg: '<svg viewBox="0 0 64 64"><g stroke="#241b2f" stroke-width="3" stroke-linejoin="round"><path d="M10 22l18-8 6 10-18 8z" fill="#a4512b"/><path d="M28 34l20-6 4 11-20 6z" fill="#b8612f"/><path d="M14 44l16-4 3 10-16 4z" fill="#933f22"/></g></svg>' },
+  squeak: { t: 'atk', n: '삑삑이', d: '주변 강아지들을 깜짝 놀라게 해요', svg: '<svg viewBox="0 0 64 64"><ellipse cx="30" cy="36" rx="20" ry="16" fill="#ff6f91" stroke="#241b2f" stroke-width="3"/><circle cx="44" cy="22" r="10" fill="#ff6f91" stroke="#241b2f" stroke-width="3"/><path d="M53 22l8-3-7 7z" fill="#f2b630" stroke="#241b2f" stroke-width="2"/><circle cx="46" cy="20" r="2" fill="#241b2f"/></svg>' },
+  zoom: { t: 'speed', n: '우다다!', d: '무적 질주! 부딪힌 강아지는 튕겨나가요', svg: '<svg viewBox="0 0 64 64"><path d="M36 4L14 36h14l-6 24 28-34H36z" fill="#f2b630" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/></svg>' },
+  squirrel: { t: 'atk', n: '다람쥐', d: '1등 강아지에게 달려가서 정신 팔리게 해요', svg: '<svg viewBox="0 0 64 64"><path d="M40 52c14-2 20-16 14-28-4-8-14-8-16-2 6-2 10 4 8 10-2 8-10 10-14 8" fill="#c27a3a" stroke="#241b2f" stroke-width="3"/><ellipse cx="26" cy="40" rx="13" ry="12" fill="#a8622c" stroke="#241b2f" stroke-width="3"/><circle cx="20" cy="24" r="9" fill="#a8622c" stroke="#241b2f" stroke-width="3"/><path d="M14 17l-2-8 7 5zM24 15l2-8 3 8z" fill="#a8622c" stroke="#241b2f" stroke-width="2"/><circle cx="17" cy="23" r="2" fill="#241b2f"/><ellipse cx="26" cy="44" rx="6" ry="5" fill="#f1dcc0"/></svg>' },
+  bell: { t: 'dis', n: '초인종 딩동', d: '앞에 있는 강아지들이 전부 멈춰서 짖어요', svg: '<svg viewBox="0 0 64 64"><path d="M32 8c-11 0-17 9-17 20v10l-6 8h46l-6-8V28c0-11-6-20-17-20z" fill="#f2b630" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="52" r="6" fill="#f2b630" stroke="#241b2f" stroke-width="3"/><path d="M8 18c-3 5-3 11 0 16M56 18c3 5 3 11 0 16" fill="none" stroke="#241b2f" stroke-width="3" stroke-linecap="round"/></svg>' },
+  frisbee: { t: 'atk', n: '프리스비', d: '앞으로 쭉 날아가 길 위의 강아지를 모두 맞혀요', svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="27" ry="13" fill="#ff5a3c" stroke="#241b2f" stroke-width="3"/><ellipse cx="32" cy="33" rx="16" ry="6" fill="#ff9a7b" stroke="#241b2f" stroke-width="2.5"/><path d="M6 20c5-3 10-5 16-6M44 12c6 1 10 3 14 6" stroke="#241b2f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' },
+  bubble: { t: 'def', n: '비눗방울 방패', d: '10초 동안 공격을 한 번 막아줘요', svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" fill="#bfe9ff" fill-opacity=".75" stroke="#241b2f" stroke-width="3"/><path d="M17 25a16 16 0 0 1 12-11" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="#fff"/><path d="M26 38c0-4 12-4 12 0" stroke="#ff6f91" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' },
+  sniff: { t: 'def', n: '킁킁 코', d: '바로 앞 강아지의 아이템(없으면 뼈다귀)을 훔쳐와요', svg: '<svg viewBox="0 0 64 64"><path d="M32 18c14 0 24 6 24 16 0 9-10 14-24 14S8 43 8 34c0-10 10-16 24-16z" fill="#3a2e3f" stroke="#241b2f" stroke-width="3"/><ellipse cx="22" cy="35" rx="5" ry="7" fill="#0f0b12"/><ellipse cx="42" cy="35" rx="5" ry="7" fill="#0f0b12"/><path d="M20 25c4-2 8-2 10 0" stroke="#8a7a90" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M5 12l6 5M59 12l-6 5M32 3v8" stroke="#f2b630" stroke-width="3.5" stroke-linecap="round"/></svg>' },
+  cloud: { t: 'dis', n: '목욕 비구름', d: '앞의 강아지 3마리 머리 위에 비가 내려 4초 동안 느려져요', svg: '<svg viewBox="0 0 64 64"><path d="M16 38a10 10 0 0 1 2-20 14 14 0 0 1 26-2 11 11 0 0 1 4 22z" fill="#cfd6e4" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><path d="M20 46l-3 9M32 46l-3 9M44 46l-3 9" stroke="#3aa0ff" stroke-width="4" stroke-linecap="round"/></svg>' },
+  whistle: { t: 'speed', n: '주인 휘파람', d: '주인이 불러요! 앞으로 70m 순간이동', svg: '<svg viewBox="0 0 64 64"><path d="M8 30h28a14 14 0 1 1-4 18H16a8 8 0 0 1-8-8z" fill="#c9d2dc" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="23" width="13" height="9" rx="2" fill="#c9d2dc" stroke="#241b2f" stroke-width="3"/><circle cx="44" cy="40" r="5" fill="#241b2f"/><path d="M40 15l4-8M50 20l8-6M54 30h8" stroke="#f2b630" stroke-width="3.5" stroke-linecap="round"/></svg>' },
+  sausage: { t: 'trap', n: '소시지 미끼', d: '뒤에 놓으면 밟은 강아지가 멈춰서 먹느라 정신없어요', svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="46" rx="26" ry="8" fill="#fff8e7" stroke="#241b2f" stroke-width="3"/><path d="M12 36c4-14 36-14 40 0 2 6-4 8-8 4-6-6-18-6-24 0-4 4-10 2-8-4z" fill="#d9553a" stroke="#241b2f" stroke-width="3" stroke-linejoin="round"/><path d="M22 30l4 3M32 28l3 3M41 30l3 3" stroke="#f2b630" stroke-width="2.5" stroke-linecap="round"/></svg>' },
 };
+export const ITAGS = { speed: ['속도', '#35d6a0'], atk: ['공격', '#ff6f91'], trap: ['함정', '#c27a3a'], dis: ['방해', '#7c4ddb'], def: ['방어·특수', '#3aa0ff'] };
 const IKEYS = Object.keys(ITEMS);
 function rollItem(r) { // r: 0 = leader .. 1 = last. Catch-up items only go to the back of the pack.
-  const w = { mud: 26 * (1 - r) + 4, ball: 20 + 6 * (1 - r), squeak: 14 - 6 * r, bone: 16 + 10 * r, jerky: 2 + 22 * r, zoom: r > 0.45 ? 26 * (r - 0.4) : 0, squirrel: r > 0.25 ? 24 * (r - 0.2) : 0, bell: r > 0.55 ? 20 * (r - 0.5) : 0 };
+  const w = { mud: 18 * (1 - r) + 3, ball: 16 + 5 * (1 - r), squeak: 11 - 5 * r, bone: 12 + 8 * r, jerky: 2 + 16 * r, zoom: r > 0.45 ? 22 * (r - 0.4) : 0, squirrel: r > 0.25 ? 20 * (r - 0.2) : 0, bell: r > 0.55 ? 16 * (r - 0.5) : 0,
+    frisbee: 10 + 5 * (1 - r), bubble: 6 + 10 * (1 - r), sausage: 12 * (1 - r) + 2, sniff: r > 0.15 ? 10 : 3, cloud: r > 0.35 ? 16 * (r - 0.3) : 0, whistle: r > 0.6 ? 26 * (r - 0.55) : 0 };
   let s = 0; for (const k in w) s += w[k]; let x = Math.random() * s; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return 'bone';
 }
 
+export { rollItem };
 export function createGame(R, W, KV, ui) {
   const scene = R.scene, camera = R.camera;
   const AG = buildAgility(scene, W); AG.setCamera(camera);
@@ -74,7 +84,18 @@ export function createGame(R, W, KV, ui) {
   const mudGeo = new THREE.CircleGeometry(2.7, 28).rotateX(-Math.PI / 2);
   { const p = mudGeo.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), r = 1 + 0.18 * Math.sin(a * 5) + 0.1 * Math.sin(a * 9); p.setX(i, p.getX(i) * r); p.setZ(i, p.getZ(i) * r); } }
   const ringMat = new THREE.MeshBasicMaterial({ color: '#ff6f91', transparent: true, opacity: 0.8, depthWrite: false });
-  const balls = [], muds = [], rings = [], squirrels = [], bells = [];
+  const balls = [], muds = [], rings = [], squirrels = [], bells = [], fris = [], saus = [];
+  // frisbee, sausage bait, bubble shield, bath cloud
+  const frisMat = new THREE.MeshStandardMaterial({ color: '#ff5a3c', roughness: 0.4 }), frisRim = new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.4 });
+  const frisGeo = new THREE.CylinderGeometry(1.25, 1.1, 0.22, 28), frisRingGeo = new THREE.TorusGeometry(0.7, 0.09, 6, 28).rotateX(Math.PI / 2);
+  function frisMesh() { const g = new THREE.Group(); g.add(new THREE.Mesh(frisGeo, frisMat)); const r = new THREE.Mesh(frisRingGeo, frisRim); r.position.y = 0.12; g.add(r); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g; }
+  const sausMat = new THREE.MeshStandardMaterial({ color: '#c9472f', roughness: 0.35 }), plateMat = new THREE.MeshStandardMaterial({ color: '#fff8e7', roughness: 0.5 });
+  const sausGeo = new THREE.CapsuleGeometry(0.34, 1.5, 6, 12).rotateZ(Math.PI / 2), plateGeo = new THREE.CylinderGeometry(1.3, 1.1, 0.14, 24);
+  function sausMesh() { const g = new THREE.Group(); const p = new THREE.Mesh(plateGeo, plateMat); p.position.y = 0.07; g.add(p); for (const [dx, dz, ry] of [[0, -0.3, 0.2], [0.1, 0.35, -0.3]]) { const m = new THREE.Mesh(sausGeo, sausMat); m.position.set(dx, 0.45, dz); m.rotation.y = ry; g.add(m); } g.scale.setScalar(1.25); return g; }
+  const bubMat = new THREE.MeshStandardMaterial({ color: '#bfe9ff', emissive: '#4cc9ff', emissiveIntensity: 0.35, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false });
+  const bubGeo = new THREE.SphereGeometry(1, 24, 16);
+  const cloudMat = new THREE.MeshStandardMaterial({ color: '#8d97aa', roughness: 1 });
+  const cloudGeo = (() => { const parts = [[0, 0, 0, 1], [0.9, -0.1, 0.2, 0.75], [-0.9, -0.1, -0.1, 0.8], [0.3, 0.35, -0.5, 0.7], [-0.4, 0.2, 0.55, 0.65]].map(([x, y, z, r]) => new THREE.SphereGeometry(r, 12, 9).translate(x, y, z)); return mergeGeometries(parts); })();
   // squirrel: chases down the leader
   const sqBody = new THREE.MeshStandardMaterial({ color: '#a8622c', roughness: 0.9 }), sqBelly = new THREE.MeshStandardMaterial({ color: '#f1dcc0', roughness: 0.9 }), sqTail = new THREE.MeshPhysicalMaterial({ color: '#c27a3a', roughness: 1, sheen: 1, sheenColor: new THREE.Color('#ffd9a8') });
   function squirrelMesh() {
@@ -114,7 +135,7 @@ export function createGame(R, W, KV, ui) {
   function newKart(ci, isP) {
     const c = CHARS[ci], v = prep(ci);
     return { c, ci, isP, v, x: 0, y: 0, z: 0, vy: 0, air: false, gPrev: 0, idx: 0, lat: 0, h: 0, speed: 0, vx: 0, vz: 0, lap: -1, prog: 0, boost: 0, zoom: 0, spin: 0, spinA: 0, drift: 0, dDir: 0, charge: 0, hop: 0, item: null, cnt: 0, roll: 0, steer: 0,
-      maxS: 35 + c.spd * 1.6, acc: 15 + c.acc * 3, turn: 1.5 + c.hdl * 0.16, rb: 1, aiLat: 0, aiLatT: 0, aiItemT: 2, fin: false, finT: 0, lapT: [], lapStart: 0, rank: 0, padCd: 0, skill: 1, skidD: 0, pitch: 0, treats: 0, stun: 0, draft: 0, jumpQ: false, hopCd: 0, pantN: 0, afDone: false };
+      maxS: 35 + c.spd * 1.6, acc: 15 + c.acc * 3, turn: 1.5 + c.hdl * 0.16, rb: 1, aiLat: 0, aiLatT: 0, aiItemT: 2, fin: false, finT: 0, lapT: [], lapStart: 0, rank: 0, padCd: 0, skill: 1, skidD: 0, pitch: 0, treats: 0, stun: 0, draft: 0, jumpQ: false, hopCd: 0, pantN: 0, afDone: false, shield: 0, wet: 0 };
   }
   function groundY(k) {
     const f = ((k.x - CX[k.idx]) * TX[k.idx] + (k.z - CZ[k.idx]) * TZ[k.idx]) / SEG;
@@ -146,7 +167,7 @@ export function createGame(R, W, KV, ui) {
     ranks();
     if (W.setScreen) W.setScreen('곧 출발!', `${CHARS[G.sel].name} 출전 · ${DIFF[G.diff].n}`);
   }
-  function clearItems() { for (const b of squirrels) scene.remove(b.m); squirrels.length = 0; for (const b of bells) scene.remove(b.s); bells.length = 0; for (const b of balls) scene.remove(b.m); balls.length = 0; for (const m of muds) scene.remove(m.m); muds.length = 0; for (const r of rings) scene.remove(r.m); rings.length = 0; }
+  function clearItems() { for (const b of fris) scene.remove(b.m); fris.length = 0; for (const b of saus) scene.remove(b.m); saus.length = 0; G.karts.forEach(k => { k.shield = 0; k.wet = 0; if (k.bubM) k.bubM.visible = false; if (k.cloudM) k.cloudM.visible = false; }); for (const b of squirrels) scene.remove(b.m); squirrels.length = 0; for (const b of bells) scene.remove(b.s); bells.length = 0; for (const b of balls) scene.remove(b.m); balls.length = 0; for (const m of muds) scene.remove(m.m); muds.length = 0; for (const r of rings) scene.remove(r.m); rings.length = 0; }
   function showcase() {
     G.state = 'menu'; clearItems();
     KV.forEach((v, ci) => { if (v && v.label) { v.root.visible = false; v.label.visible = false; } });
@@ -156,14 +177,35 @@ export function createGame(R, W, KV, ui) {
   function hit(k, msg) {
     if (k.remote) { if (G.onRemoteHit) G.onRemoteHit(k, msg); return; }
     if (k.zoom > 0 || k.spin > 0 || (k.fin && !k.isP)) return;
+    if (k.shield > 0) { popShield(k); return; }
     k.spin = 1.1; k.drift = 0; k.charge = 0; k.boost = 0;
     for (let i = 0; i < 16; i++) sparks.emit(k.x, k.y + 3.4, k.z, (Math.random() - 0.5) * 8, 4 + Math.random() * 4, (Math.random() - 0.5) * 8, 0.9, '#ffe066');
     if (k.treats > 0) { const lost = Math.min(3, k.treats); k.treats -= lost; for (let i = 0; i < lost * 4; i++) sparks.emit(k.x, k.y + 2, k.z, (Math.random() - 0.5) * 9, 4 + Math.random() * 4, (Math.random() - 0.5) * 9, 0.9, '#ffd27a'); if (k.isP) ui.bones(k, -lost); }
     if (k.isP) { whine(PITCH[k.c.id]); ui.flash(msg || '깨갱!'); G.shake = 0.8; buzz([60, 40, 60]); } else if (dist(k, G.player) < 40) bark(PITCH[k.c.id], 1);
   }
+  function popShield(k) {
+    k.shield = 0; if (k.bubM) k.bubM.visible = false;
+    for (let i = 0; i < 22; i++) sparks.emit(k.x, k.y + 1.6, k.z, (Math.random() - 0.5) * 10, 2 + Math.random() * 4, (Math.random() - 0.5) * 10, 0.6, '#bfe9ff');
+    if (k.isP) { sfx('squeak'); ui.flash('비눗방울 방패가 막아줬어!', 1, 1); buzz(20); } else if (dist(k, G.player) < 40) sfx('squeak');
+  }
+  function soak(k, msg) {
+    if (k.remote) { if (G.onRemoteHit) G.onRemoteHit(k, '~' + msg); return; }
+    if (k.zoom > 0 || k.fin) return;
+    if (k.shield > 0) { popShield(k); return; }
+    k.wet = 4; k.boost = 0; k.drift = 0;
+    if (k.isP) { ui.flash(msg, 1.2, 1); whine(PITCH[k.c.id]); buzz([20, 40, 20]); }
+  }
+  function addBones(k, n) {
+    k.treats += n;
+    if (k.treats >= 10) { k.treats = 0; k.zoom = 3.2; k.boost = 0; if (k.isP) { sfx('boost'); bark(PITCH[k.c.id] * 1.2, 3); ui.flash('뼈다귀 10개! 우다다 질주!', 1.6); G.shake = 0.4; buzz([40, 30, 80]); } }
+    else if (k.isP) sfx('crunch');
+    if (k.isP) ui.bones(k, n);
+  }
+  G.addBones = addBones;
   function distract(k, msg) {
     if (k.remote) { if (G.onRemoteHit) G.onRemoteHit(k, '!' + msg); return; }
     if (k.zoom > 0 || k.fin) return;
+    if (k.shield > 0) { popShield(k); return; }
     k.stun = 1.1; k.drift = 0; k.charge = 0; k.boost = 0; k.speed *= 0.45;
     bellFx(k);
     if (k.isP) { ui.flash(msg, 1.2, 1); bark(PITCH[k.c.id], 2); G.shake = 0.3; buzz([30, 30, 30]); } else if (dist(k, G.player) < 50) bark(PITCH[k.c.id], 1);
@@ -171,11 +213,34 @@ export function createGame(R, W, KV, ui) {
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const buzz = ms => { if (inp.touch && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
   G.buzz = buzz;
-  G.applyHit = (k, msg) => { const r = k.remote; k.remote = false; if (String(msg).startsWith('!')) distract(k, msg.slice(1)); else hit(k, msg); k.remote = r; };
+  G.applyHit = (k, msg) => { const r = k.remote; k.remote = false; const ms = String(msg); if (ms.startsWith('!')) distract(k, ms.slice(1)); else if (ms.startsWith('~')) soak(k, ms.slice(1)); else hit(k, ms); k.remote = r; };
 
   function useItem(k) {
     const it = k.item; if (!it || k.roll > 0) return;
-    if (it === 'bone') { k.boost = Math.max(k.boost, 1.5); if (k.isP) { sfx('boost'); yip(PITCH[k.c.id]); } }
+    if (k.isP && !['ball', 'squirrel', 'bell', 'zoom', 'jerky'].includes(it)) ui.flash(ITEMS[it].n + '!', 0.7, 1);
+    if (it === 'sniff') { if (sniff(k)) return; }
+    else if (it === 'frisbee') {
+      const sp = Math.max(k.speed + 42, 88); fris.push({ m: frisMesh(), idx: k.idx + 3, lat: k.lat, sp, own: k, life: 3.2, age: 0, hitS: new Set() }); scene.add(fris[fris.length - 1].m);
+      if (k.isP || dist(k, G.player) < 50) sfx('throw');
+      if (G.onEvent && !k.remote) G.onEvent(['fris', k.idx + 3, +k.lat.toFixed(1), Math.round(sp)]);
+    } else if (it === 'bubble') { k.shield = 10; if (k.isP) { sfx('item'); } }
+    else if (it === 'cloud') {
+      let tg = G.karts.filter(o => o !== k && !o.fin && o.rank < k.rank).sort((a, b) => b.rank - a.rank).slice(0, 3);
+      if (!tg.length) tg = G.karts.filter(o => o !== k && !o.fin && o.rank > k.rank).sort((a, b) => a.rank - b.rank).slice(0, 2);
+      for (const o of tg) soak(o, `${k.c.name}의 비구름! 목욕은 싫어~`);
+      if (k.isP) { sfx('splash'); ui.flash(tg.length ? `비구름 → ${tg.map(o => o.c.name).join(', ')}` : '비구름!', 1, 1); }
+    } else if (it === 'whistle') {
+      const [ox, oy, oz] = [k.x, k.y, k.z];
+      let ni = k.idx + Math.round(70 / SEG); if (ni >= N - 2) ni = Math.max(k.idx, N - 3);
+      const lat = clamp(k.lat, -T.ROAD + 2, T.ROAD - 2), [x, , z] = T.at(ni, lat);
+      k.x = x; k.z = z; k.h = T.heading(ni); k.vx = Math.sin(k.h) * k.speed; k.vz = Math.cos(k.h) * k.speed; T.project(k); k.y = k.gPrev = groundY(k); k.vy = 0; k.air = false; k.boost = Math.max(k.boost, 0.8); k.drift = 0;
+      for (const [px, py, pz] of [[ox, oy, oz], [k.x, k.y, k.z]]) if (Math.hypot(px - G.player.x, pz - G.player.z) < 80) for (let n = 0; n < 24; n++) sparks.emit(px, py + 1.5, pz, (Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8, 0.8, ['#ffffff', '#f2b630', '#7dd3fc'][n % 3]);
+      if (k.isP) { sfx('lap'); bark(PITCH[k.c.id], 2); G.camSnap = true; }
+    } else if (it === 'sausage') {
+      const bx = k.x - Math.sin(k.h) * 3.6, bz = k.z - Math.cos(k.h) * 3.6; dropSausage(bx, bz, k, 0); if (k.isP) sfx('item');
+      if (G.onEvent && !k.remote) G.onEvent(['saus', bx, bz]);
+    }
+    else if (it === 'bone') { k.boost = Math.max(k.boost, 1.5); if (k.isP) { sfx('boost'); yip(PITCH[k.c.id]); } }
     else if (it === 'jerky') { k.boost = Math.max(k.boost, 0.9); if (k.isP) sfx('boost'); k.cnt--; if (k.cnt > 0) { if (k.isP) ui.item(k); return; } }
     else if (it === 'squirrel') {
       const tgt = G.karts.filter(o => o !== k && !o.fin).sort((a, b) => a.rank - b.rank)[0] || null;
@@ -209,6 +274,27 @@ export function createGame(R, W, KV, ui) {
     }
     k.item = null; k.cnt = 0; if (k.isP) ui.item(k);
   }
+  function sniff(k) {
+    const ahead = G.karts.find(o => o !== k && o.rank === k.rank - 1) || G.karts.find(o => o !== k && o.rank === k.rank + 1);
+    k.item = null; k.cnt = 0;
+    if (ahead && !ahead.remote && ahead.item && ahead.roll <= 0 && ahead.item !== 'sniff') {
+      k.item = ahead.item; k.cnt = ahead.cnt; ahead.item = null; ahead.cnt = 0;
+      if (ahead.isP) { ui.item(ahead); ui.flash(`${k.c.name}가 아이템을 훔쳐갔어!`, 1.2, 1); }
+      if (k.isP) { sfx('item'); ui.flash(`킁킁! ${ahead.c.name}의 ${ITEMS[k.item].n} 득템!`, 1.4, 1); ui.item(k); ui.got && ui.got(k); }
+      k.aiItemT = 0.8; return true;
+    }
+    if (ahead && !ahead.remote && ahead.treats > 0) {
+      const n = Math.min(2, ahead.treats); ahead.treats -= n; if (ahead.isP) { ui.bones(ahead, -n); ui.flash(`${k.c.name}가 뼈다귀를 훔쳐갔어!`, 1.2, 1); }
+      if (k.isP) ui.flash(`킁킁! 뼈다귀 ${n}개 슬쩍!`, 1.2, 1); addBones(k, n); if (k.isP) ui.item(k); return true;
+    }
+    // nothing to steal: sniff out a fresh item instead
+    k.item = rollItem(0.5); if (k.item === 'sniff') k.item = 'bone'; k.cnt = k.item === 'jerky' ? 3 : 1; k.roll = k.isP ? 0.6 : 0.3;
+    if (k.isP) { ui.flash('킁킁… 새 아이템을 찾았다!', 1, 1); ui.item(k); }
+    return true;
+  }
+  function dropSausage(x, z, own, age) { const m = sausMesh(); const o = { x, z, idx: own ? own.idx : 0, lat: 0 }; T.project(o, !own); m.position.set(x, T.heightAtIdx(o.idx) + 0.05, z); m.rotation.y = Math.random() * TAU; m.traverse(c => { if (c.isMesh) c.castShadow = true; }); scene.add(m); saus.push({ m, x, z, life: 25, own, age }); }
+  G.remoteSausage = (x, z, owner) => dropSausage(x, z, owner, 1);
+  G.remoteFrisbee = (idx, lat, sp, owner) => { const m = frisMesh(); scene.add(m); fris.push({ m, idx, lat, sp, own: owner, life: 3.2, age: 0, hitS: new Set(), visualOnly: true }); };
   G.remoteMud = (x, z, owner) => { const m = new THREE.Mesh(mudGeo, mudMat); const o = { x, z, idx: owner ? owner.idx : 0, lat: 0 }; T.project(o, !owner); m.position.set(x, T.heightAtIdx(o.idx) + 0.12, z); scene.add(m); muds.push({ m, x, z, life: 25, own: owner, age: 1 }); };
   G.remoteSqueak = (x, z, owner) => { sfx('squeak'); const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 8, 40), ringMat.clone()); r.rotation.x = Math.PI / 2; scene.add(r); rings.push({ m: r, t: 0, k: owner || { x, y: 0, z } }); for (const o of G.karts) if (!o.remote && o !== owner && Math.hypot(o.x - x, o.z - z) < 17) hit(o, '삑삑이에 깜짝!'); };
   G.remoteSquirrel = (idx, lat, sp, tgtKey, owner) => { const m = squirrelMesh(); scene.add(m); squirrels.push({ m, idx, lat, sp, own: owner, tgt: G.karts.find(k => k.key === tgtKey) || null, life: 14, age: 0, visualOnly: true }); };
@@ -222,7 +308,7 @@ export function createGame(R, W, KV, ui) {
     if (k.isP && k.fin) { const ti = wi(k.idx + 20); return { steer: clamp(-wrapA(Math.atan2(CX[ti] - k.x, CZ[ti] - k.z) - k.h) * 2, -1, 1), gas: false, brake: k.speed > 0.5, drift: 0 }; }
     k.aiLatT -= dt; if (k.aiLatT <= 0) { k.aiLatT = 2 + Math.random() * 3; k.aiLat = (Math.random() - 0.5) * 13; }
     let tl = k.aiLat;
-    for (const m of muds) { if (Math.hypot(m.x - k.x, m.z - k.z) < 32) { const ml = (m.x - CX[k.idx]) * RX[k.idx] + (m.z - CZ[k.idx]) * RZ[k.idx]; if (Math.abs(ml - tl) < 4) tl = ml + (ml > 0 ? -5 : 5); } }
+    for (const m of muds.concat(saus)) { if (Math.hypot(m.x - k.x, m.z - k.z) < 32) { const ml = (m.x - CX[k.idx]) * RX[k.idx] + (m.z - CZ[k.idx]) * RZ[k.idx]; if (Math.abs(ml - tl) < 4) tl = ml + (ml > 0 ? -5 : 5); } }
     if (!k.item && !k.roll) for (const b of W.boxes) { if (b.t > 0) continue; const dx = b.x - k.x, dz = b.z - k.z, d = Math.hypot(dx, dz); if (d < 36 && d > 4 && dx * Math.sin(k.h) + dz * Math.cos(k.h) > 0) { tl = (b.x - CX[k.idx]) * RX[k.idx] + (b.z - CZ[k.idx]) * RZ[k.idx]; break; } }
     for (const h of AG.hurdles) { const d = along(k.idx, h.idx) * SEG; if (d > 3 && d < 3 + k.speed * 0.16 && !k.air && h.down <= 0 && Math.random() < 0.5 * k.skill) k.jumpQ = true; }
     { const d = along(k.idx, T.JUMP) * SEG; if (d > -2 && d < 45) tl = lerp(tl, 0, 0.85); }
@@ -237,7 +323,10 @@ export function createGame(R, W, KV, ui) {
         if (k.item === 'squeak') use = G.karts.some(o => o !== k && dist(o, k) < 15);
         if (k.item === 'mud') use = G.karts.some(o => o !== k && o.prog < k.prog && k.prog - o.prog < 40 / LEN);
         if (k.item === 'ball') use = k.rank > 0;
-        if (k.item === 'squirrel' || k.item === 'bell') use = k.rank > 0;
+        if (k.item === 'squirrel' || k.item === 'bell' || k.item === 'cloud' || k.item === 'sniff') use = k.rank > 0 || k.item === 'sniff';
+        if (k.item === 'sausage') use = G.karts.some(o => o !== k && o.prog < k.prog && k.prog - o.prog < 40 / LEN);
+        if (k.item === 'frisbee') use = G.karts.some(o => o !== k && o.prog > k.prog && o.prog - k.prog < 70 / LEN && Math.abs(o.lat - k.lat) < 5);
+        if (k.item === 'bubble') use = Math.random() < 0.5;
         if (use) { useItem(k); k.aiItemT = 0.6 + Math.random() * 2.5; } else k.aiItemT = 0.4;
       }
     }
@@ -250,11 +339,11 @@ export function createGame(R, W, KV, ui) {
       const into = Math.abs(I.steer) > Math.abs(k.steer) && (Math.sign(I.steer) === Math.sign(k.steer) || k.steer === 0);
       const rate = into ? 3.4 : 6.5; k.steer += clamp(I.steer - k.steer, -rate * dt, rate * dt);
     } else k.steer = lerp(k.steer, I.steer, clamp(dt * 5, 0, 1));
-    if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; if (k.isP) { sfx('item'); ui.item(k); buzz(12); } } }
+    if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; if (k.isP) { sfx('item'); ui.item(k); if (ui.got) ui.got(k); buzz(12); } } }
     k.boost = Math.max(0, k.boost - dt); k.zoom = Math.max(0, k.zoom - dt); k.hop = Math.max(0, k.hop - dt); k.padCd = Math.max(0, k.padCd - dt);
     const onRoad = Math.abs(k.lat) < T.ROAD + 1.2;
-    k.stun = Math.max(0, k.stun - dt);
-    let max = k.maxS * k.rb * (onRoad || k.zoom > 0 ? 1 : 0.58) * (k.stun > 0 ? 0.4 : 1);
+    k.stun = Math.max(0, k.stun - dt); k.shield = Math.max(0, k.shield - dt); k.wet = Math.max(0, k.wet - dt);
+    let max = k.maxS * k.rb * (onRoad || k.zoom > 0 ? 1 : 0.58) * (k.stun > 0 ? 0.4 : 1) * (k.wet > 0 && k.zoom <= 0 ? 0.72 : 1);
     k.hopCd = Math.max(0, k.hopCd - dt);
     if (k.jumpQ) { k.jumpQ = false; if (!k.air && k.spin <= 0 && k.hopCd <= 0) { k.vy = 13; k.air = true; k.y += 0.05; k.hopCd = 0.4; if (k.isP) sfx('jump'); } }
     if (k.boost > 0) max *= 1.32; if (k.zoom > 0) max *= 1.42;
@@ -330,11 +419,9 @@ export function createGame(R, W, KV, ui) {
     if (crossed(AG.hoop.idx) && Math.hypot(k.lat, k.y + 1.6 - AG.hoop.y) < AG.hoop.r) { k.boost = Math.max(k.boost, 1.5); if (k.isP) { sfx('ding'); ui.flash('타이어 통과!', 1, 1); G.shake = 0.3; } }
     if (crossed(AG.aframe.idx) && Math.abs(k.lat) < AG.aframe.w) { k.boost = Math.max(k.boost, 0.6); if (k.isP) ui.flash('A-프레임!', 0.6, 1); }
     for (const tr of AG.treats) if (tr.t <= 0 && Math.hypot(tr.x - k.x, tr.z - k.z) < 2.4 && Math.abs(tr.y - k.y - 1.3) < 2.6) {
-      tr.t = 8; k.treats++; k.boost = Math.max(k.boost, 0.3);
+      tr.t = 8; k.boost = Math.max(k.boost, 0.3);
       if (dist(k, G.player) < 60) for (let n = 0; n < 8; n++) sparks.emit(tr.x, tr.y, tr.z, (Math.random() - 0.5) * 5, 2 + Math.random() * 3, (Math.random() - 0.5) * 5, 0.5, '#ffd27a');
-      if (k.treats >= 10) { k.treats = 0; k.zoom = 3.2; k.boost = 0; if (k.isP) { sfx('boost'); bark(PITCH[k.c.id] * 1.2, 3); ui.flash('뼈다귀 10개! 우다다 질주!', 1.6); G.shake = 0.4; buzz([40, 30, 80]); } }
-      else if (k.isP) sfx('crunch');
-      if (k.isP) ui.bones(k, 1);
+      addBones(k, 1);
     }
     if (k.padCd <= 0 && !k.air) for (const [i, l] of W.pads) if (Math.abs(wi(k.idx - i + N / 2) - N / 2) < 4 / SEG && Math.abs(k.lat - l) < 3) { k.boost = Math.max(k.boost, 1); k.padCd = 1; if (k.isP) sfx('boost'); }
     if (!k.item && k.roll <= 0) for (const b of W.boxes) {
@@ -347,6 +434,12 @@ export function createGame(R, W, KV, ui) {
       }
     }
     for (const m of muds) { if (m.age < 0.4 && m.own === k) continue; if (Math.hypot(m.x - k.x, m.z - k.z) < 2.7 && k.spin <= 0 && k.zoom <= 0 && !k.air) { hit(k, m.own && m.own !== k ? `${m.own.c.name}의 진흙 철퍽!` : '진흙 철퍽!'); m.life = Math.min(m.life, 0.4); if (k.isP) sfx('splat'); for (let n = 0; n < 10; n++) smoke.emit(m.x, k.y + 0.4, m.z, (Math.random() - 0.5) * 6, 3 + Math.random() * 3, (Math.random() - 0.5) * 6, 0.7, '#5a3a1e', 0.9, 9); } }
+    for (const m of saus) { if (m.age < 0.4 && m.own === k) continue; if (Math.hypot(m.x - k.x, m.z - k.z) < 2.4 && k.zoom <= 0 && !k.air && m.life > 0.5) {
+      m.life = 0.4;
+      if (k.shield > 0) { popShield(k); continue; }
+      k.stun = Math.max(k.stun, 1.4); k.speed *= 0.35; k.drift = 0; k.boost = 0; addBones(k, 1);
+      if (k.isP) { ui.flash(m.own && m.own !== k ? `${m.own.c.name}의 소시지… 냠냠 (뼈다귀 +1)` : '소시지다! 냠냠', 1.2, 1); bark(PITCH[k.c.id], 1); buzz(30); } else if (dist(k, G.player) < 40) bark(PITCH[k.c.id], 1);
+    } }
     // slipstream: tuck in right behind another dog for a moment to get pulled along
     if (!k.air && k.speed > 18 && k.spin <= 0) {
       let tuck = false; const sn = Math.sin(k.h), cs = Math.cos(k.h);
@@ -384,7 +477,7 @@ export function createGame(R, W, KV, ui) {
     const age = Math.min((performance.now() - n.at) / 1000, 0.2), px = n.x + Math.sin(n.h) * n.speed * age, pz = n.z + Math.cos(n.h) * n.speed * age;
     const a = clamp(dt * 8, 0, 1); k.x = lerp(k.x, px, a); k.z = lerp(k.z, pz, a); k.y = lerp(k.y, n.y, a);
     k.h += wrapA(n.h - k.h) * a; k.speed = n.speed; k.vx = Math.sin(k.h) * k.speed; k.vz = Math.cos(k.h) * k.speed; k.vy = 0;
-    k.drift = n.f & 1 ? 1 : 0; k.dDir = n.f & 2 ? 1 : -1; k.air = !!(n.f & 4); k.boost = n.f & 8 ? 0.2 : 0; k.zoom = n.f & 16 ? 0.2 : 0; k.spin = n.f & 32 ? 0.2 : 0; k.spinA = k.spin ? k.spinA + dt * 13 : 0;
+    k.drift = n.f & 1 ? 1 : 0; k.dDir = n.f & 2 ? 1 : -1; k.air = !!(n.f & 4); k.boost = n.f & 8 ? 0.2 : 0; k.zoom = n.f & 16 ? 0.2 : 0; k.spin = n.f & 32 ? 0.2 : 0; k.shield = n.f & 64 ? 0.2 : 0; k.wet = n.f & 128 ? 0.2 : 0; k.spinA = k.spin ? k.spinA + dt * 13 : 0;
     k.steer = lerp(k.steer, clamp(wrapA(n.h - (k.ph ?? n.h)) * -20, -1, 1), a); k.ph = n.h;
     T.project(k); k.lap = n.lap; k.prog = n.prog; k.treats = n.tr || 0;
     if (n.fin && !k.fin) { k.fin = true; k.finT = n.fin; G.finishOrder.push(k); }
@@ -392,7 +485,7 @@ export function createGame(R, W, KV, ui) {
   }
   // compact network state of a locally simulated kart
   G.packKart = k => [Math.round(k.x * 10) / 10, Math.round(k.z * 10) / 10, Math.round(k.y * 10) / 10, Math.round(k.h * 1000) / 1000, Math.round(k.speed * 10) / 10,
-    (k.drift ? 1 : 0) | (k.dDir > 0 ? 2 : 0) | (k.air ? 4 : 0) | (k.boost > 0 ? 8 : 0) | (k.zoom > 0 ? 16 : 0) | (k.spin > 0 ? 32 : 0), k.lap, Math.round(k.prog * 10000) / 10000, k.fin ? Math.round(k.finT * 100) / 100 : 0, k.treats];
+    (k.drift ? 1 : 0) | (k.dDir > 0 ? 2 : 0) | (k.air ? 4 : 0) | (k.boost > 0 ? 8 : 0) | (k.zoom > 0 ? 16 : 0) | (k.spin > 0 ? 32 : 0) | (k.shield > 0 ? 64 : 0) | (k.wet > 0 ? 128 : 0), k.lap, Math.round(k.prog * 10000) / 10000, k.fin ? Math.round(k.finT * 100) / 100 : 0, k.treats];
   G.unpackKart = (k, a) => { if (!Array.isArray(a) || a.length < 10) return; const [x, z, y, h, speed, f, lap, prog, fin, tr] = a.map(Number); if (![x, z, y, h, speed].every(Number.isFinite)) return; const first = !k.net; k.net = { x, z, y, h, speed, f, lap, prog, fin, tr, at: performance.now() }; if (first) { k.x = x; k.z = z; k.y = y; k.h = h; } };
   function collide() {
     const K = G.karts;
@@ -415,6 +508,14 @@ export function createGame(R, W, KV, ui) {
       for (const k of G.karts) { if (k === b.own && b.age < 0.6) continue; if (Math.hypot(k.x - x, k.z - z) < 2.5 && Math.abs(k.y - y) < 3) { if (!b.visualOnly) hit(k, b.own ? `${b.own.c.name}의 테니스공!` : '테니스공에 맞았다!'); done = true; break; } }
       if (done) { scene.remove(b.m); balls.splice(i, 1); }
     }
+    for (let i = fris.length - 1; i >= 0; i--) {
+      const b = fris[i]; b.life -= dt; b.age += dt; b.idx += (b.sp * dt) / SEG;
+      const [x, y, z] = T.at(b.idx, b.lat); b.m.position.set(x, y + 2.0 + Math.sin(b.age * 3) * 0.3, z); b.m.rotation.set(0.12 * Math.sin(b.age * 2), b.age * 22, 0.1);
+      if (!b.visualOnly) for (const k of G.karts) { if (k === b.own && b.age < 0.5) continue; if (b.hitS.has(k)) continue; if (Math.hypot(k.x - x, k.z - z) < 2.7 && Math.abs(k.y - y) < 4) { b.hitS.add(k); hit(k, b.own ? `${b.own.c.name}의 프리스비!` : '프리스비에 맞았다!'); } }
+      if (dist({ x, z }, G.player) < 70 && Math.random() < 0.6) sparks.emit(x, y + 2, z, 0, 0.3, 0, 0.3, '#ffd23f', 0.7, 0);
+      if (b.life <= 0) { scene.remove(b.m); fris.splice(i, 1); }
+    }
+    for (let i = saus.length - 1; i >= 0; i--) { const m = saus[i]; m.life -= dt; m.age += dt; m.m.scale.setScalar(1.25 * Math.max(Math.min(m.age * 4, 1) * (m.life < 0.5 ? Math.max(m.life * 2, 0) : 1), 0.01)); if (m.life <= 0) { scene.remove(m.m); saus.splice(i, 1); } }
     for (let i = squirrels.length - 1; i >= 0; i--) {
       const b = squirrels[i]; b.life -= dt; b.age += dt;
       let tl = b.lat, gap = 1e9;
@@ -467,6 +568,9 @@ export function createGame(R, W, KV, ui) {
     const mode = G.state === 'countdown' ? 'ready' : k.fin && k.speed < 8 ? 'celebrate' : 'run';
     animateRunner(v, { speed: k.speed, steer: k.steer, air: k.air, vy: k.vy, drift: !!k.drift, dDir: k.dDir, boost: k.boost > 0 || k.zoom > 0, spin: k.spin, mode, t }, dt, (p, leg) => footfall(k, p, leg));
     if (k.isP) { const n = Math.floor(v.st.phase); if (n !== k.pantN) { k.pantN = n; if (k.speed > 8 && !k.air) pant(clamp(k.speed / 45, 0, 1) * (0.6 + Math.min(G.raceT / 60, 0.6)), PITCH[k.c.id]); } }
+    { const hh = (k.c.glbH || 2.4) * (r.scale.x / v.baseScale);
+      if (k.shield > 0) { if (!k.bubM) { k.bubM = new THREE.Mesh(bubGeo, bubMat); scene.add(k.bubM); } k.bubM.visible = true; const s = hh * 0.62 + 0.4 + Math.sin(t * 5) * 0.04; k.bubM.scale.set(s, s * 0.95, s * 1.25); k.bubM.position.set(k.x, k.y + s * 0.85, k.z); k.bubM.material.opacity = k.shield < 2 && k.shield % 0.3 < 0.15 ? 0.08 : 0.22; } else if (k.bubM) k.bubM.visible = false;
+      if (k.wet > 0) { if (!k.cloudM) { k.cloudM = new THREE.Mesh(cloudGeo, cloudMat); k.cloudM.castShadow = true; scene.add(k.cloudM); } k.cloudM.visible = true; k.cloudM.position.set(k.x, k.y + hh * 1.5 + 3.2 + Math.sin(t * 4) * 0.1, k.z); k.cloudM.scale.setScalar(Math.min(1.3, (4 - k.wet) * 6, k.wet * 3)); if (dist(k, G.player) < 60) for (let n = 0; n < 2; n++) sparks.emit(k.x + (Math.random() - 0.5) * 3, k.y + hh * 1.5 + 2.4, k.z + (Math.random() - 0.5) * 3, k.vx, -14, k.vz, 0.25, '#7cc4ff', 0.9, 0); } else if (k.cloudM) k.cloudM.visible = false; }
     v.label.position.set(k.x, k.y + 5.0, k.z); { const dc = camera.position.distanceTo(v.label.position); v.label.visible = !k.isP && dc > 14 && dc < 110; }
   }
 
@@ -500,7 +604,7 @@ export function createGame(R, W, KV, ui) {
     if (G.state === 'countdown') {
       const e = 1 - Math.pow(1 - clamp(G.cdT / 2.7, 0, 1), 3), a = G.camYaw + Math.PI * (1 - e) * 0.95, r = lerp(14, back, e);
       camera.position.set(p.x - Math.sin(a) * r, p.y + lerp(4, up, e), p.z - Math.cos(a) * r);
-    } else camera.position.lerp(tmpV, clamp(dt * 6, 0, 1));
+    } else if (G.camSnap) { G.camSnap = false; camera.position.copy(tmpV); G.look = null; G.camYaw = p.h; } else camera.position.lerp(tmpV, clamp(dt * 6, 0, 1));
     G.shake = Math.max(0, G.shake - dt * 2.5);
     const sk = G.shake * G.shake * 0.2;
     if (sk > 0.001) { camera.position.x += (Math.random() - 0.5) * sk; camera.position.y += (Math.random() - 0.5) * sk; }
@@ -527,11 +631,28 @@ export function createGame(R, W, KV, ui) {
     cam: camera.position,
     near: (i, r) => G.state !== 'menu' && G.player ? Math.abs(along(G.player.idx, i)) * SEG < r : false,
     splash(k, kind) {
-      k.boost = Math.max(k.boost, 0.8);
+      k.boost = Math.max(k.boost, 1.1); k.wet = 0;
       if (dist(k, G.player) < 60) for (let n = 0; n < 14; n++) sparks.emit(k.x + (Math.random() - 0.5) * 2, k.y + 1.5 + Math.random(), k.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 7, 2 + Math.random() * 4, (Math.random() - 0.5) * 7, 0.6, '#bfe6ff', 0.8, 9);
       if (k.isP) { sfx('splash'); yip(PITCH[k.c.id]); ui.flash(kind === 'hydrant' ? '물벼락! 시원하다!' : '스프링클러! 시원해!', 0.8, 1); buzz(20); }
     },
-    leaves(k) { if (k.isP) { sfx('rustle'); ui.flash('바스락~', 0.45, 1); } },
+    leaves(k) { if (k.isP) { sfx('rustle'); ui.flash('바스락~ 뼈다귀 발견!', 0.7, 1); } addBones(k, 1); },
+    dig(k, d) {
+      if (dist(k, G.player) < 70) for (let n = 0; n < 30; n++) dust.emit(d.x + (Math.random() - 0.5) * 2, d.y + 0.8, d.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 9, 3 + Math.random() * 6, (Math.random() - 0.5) * 9, 1.0, '#8a5a33', 0.9, 9);
+      if (!k.item && k.roll <= 0) {
+        k.item = rollItem(clamp(k.rank / Math.max(1, G.karts.length - 1) + 0.15, 0, 1)); k.cnt = k.item === 'jerky' ? 3 : 1; k.roll = k.isP ? 0.8 : 0.4; k.aiItemT = 1 + Math.random() * 2;
+        if (k.isP) { sfx('rustle'); bark(PITCH[k.c.id], 1); ui.flash('땅파기! 아이템 발견!', 0.9, 1); ui.item(k); buzz(20); }
+      } else { addBones(k, 2); if (k.isP) { sfx('rustle'); ui.flash('땅파기! 뼈다귀 2개!', 0.9, 1); } }
+    },
+    smell(k) { if (k.isP) { ui.flash('킁킁… 소시지 냄새! 끌려간다~', 1.1, 1); bark(PITCH[k.c.id], 1); } },
+    bounce(k) {
+      k.vy = 17 + k.speed * 0.06; k.air = true; k.y += 0.1; k.boost = Math.max(k.boost, 1.0);
+      if (k.isP) { sfx('boing'); yip(PITCH[k.c.id]); ui.flash('통통 침대! 슈웅~', 0.8, 1); G.shake = 0.3; buzz(25); } else if (dist(k, G.player) < 50) sfx('boing');
+    },
+    pop(k) {
+      k.boost = Math.max(k.boost, 0.45);
+      if (dist(k, G.player) < 60) for (let n = 0; n < 6; n++) sparks.emit(k.x, k.y + 2, k.z, (Math.random() - 0.5) * 6, 1 + Math.random() * 3, (Math.random() - 0.5) * 6, 0.35, '#dff4ff', 0.8, 2);
+      if (k.isP) { sfx('tick'); k.pops = (k.pops || 0) + 1; if (k.pops % 5 === 0) { addBones(k, 1); ui.flash('방울 5개 팡팡! 뼈다귀 +1', 0.8, 1); } }
+    },
     duck(k) {
       if (k.zoom > 0) return; k.stun = Math.max(k.stun, 0.75); k.speed *= 0.62; k.drift = 0;
       if (k.isP) { sfx('quack'); bark(PITCH[k.c.id], 2); ui.flash('오리다! 꽥꽥!', 0.9, 1); G.shake = 0.2; buzz(30); } else if (dist(k, G.player) < 50) sfx('quack');
@@ -579,7 +700,7 @@ export function createGame(R, W, KV, ui) {
     cullProps();
     const p = G.player; return { speed: G.state === 'race' ? clamp(Math.abs(p.speed) / 55, 0, 1) : 0, boost: G.state === 'race' && (p.boost > 0 || p.zoom > 0) ? 1 : 0 };
   };
-  G.AG = AG; G.PITCH = PITCH;
+  G.AG = AG; G.PITCH = PITCH; G.FUN = FUN;
   G.showcase = showcase; G.setupRace = setupRace; G.ITEMS = ITEMS; G.IKEYS = IKEYS;
   return G;
 }

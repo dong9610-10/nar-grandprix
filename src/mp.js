@@ -69,6 +69,8 @@ export function createMP(G, hooks) {
         else if (type === 'ball' && Number.isFinite(ev[2]) && Number.isFinite(ev[3]) && Number.isFinite(ev[4])) G.remoteBall(ev[2], ev[3], Math.min(ev[4], 120), String(ev[5] || ''), owner);
         else if (type === 'sqr' && Number.isFinite(ev[2]) && Number.isFinite(ev[3]) && Number.isFinite(ev[4])) G.remoteSquirrel(ev[2], ev[3], Math.min(ev[4], 140), String(ev[5] || ''), owner);
         else if (type === 'bell' && Number.isFinite(ev[2])) G.remoteBell(ev[2], owner);
+        else if (type === 'fris' && Number.isFinite(ev[2]) && Number.isFinite(ev[3]) && Number.isFinite(ev[4])) G.remoteFrisbee(ev[2], ev[3], Math.min(ev[4], 140), owner);
+        else if (type === 'saus' && Number.isFinite(ev[2]) && Number.isFinite(ev[3])) G.remoteSausage(ev[2], ev[3], owner);
       }
     }
     // players who left: hide their dog

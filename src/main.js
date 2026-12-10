@@ -5,7 +5,7 @@ import { buildRunner } from './runner.js';
 import { loadGLB, buildRunnerFromGLB } from './glbdog.js';
 import { buildWorld } from './world.js';
 import { CHARS } from './dogs.js';
-import { createGame, DIFF, LAPS, ITEMS } from './game.js';
+import { createGame, DIFF, LAPS, ITEMS, ITAGS } from './game.js';
 import * as T from './track.js';
 import { initAudio, sfx, bark, setMuted, isMuted } from './audio.js';
 import { clamp, lerp } from './util.js';
@@ -19,7 +19,7 @@ import { createMP } from './mp.js';
   try { saved = JSON.parse(localStorage.getItem('nargp2') || '{}'); } catch (e) { }
   const hot = window.claude?.hot?.data;
   if (hot && typeof hot === 'object') saved = { ...saved, ...hot };
-  let sel = saved.sel >= 0 && saved.sel < CHARS.length ? saved.sel : 0, diff = DIFF[saved.diff] ? saved.diff : 'normal', qual = QUALITY[saved.q] ? saved.q : isTouch ? 'mid' : 'high';
+  let sel = saved.sel >= 0 && saved.sel < CHARS.length ? saved.sel : 0, diff = DIFF[saved.diff] ? saved.diff : 'normal', qual = 'low'; // graphics are fixed at the light preset: higher presets stutter on most devices
   const save = () => { try { localStorage.setItem('nargp2', JSON.stringify({ sel, diff, q: qual })); } catch (e) { } };
   window.claude?.hot?.snapshot?.(() => ({ sel, diff, q: qual }));
 
@@ -59,10 +59,15 @@ import { createMP } from './mp.js';
       if (!it) { el.innerHTML = ''; $('#itemName').innerHTML = ''; el.classList.remove('has'); btn.innerHTML = '아이템'; btn.classList.remove('has'); return; }
       if (k.roll > 0) { el.innerHTML = ITEMS[G.IKEYS[rollIcon % G.IKEYS.length]].svg; $('#itemName').innerHTML = ''; btn.innerHTML = ITEMS[G.IKEYS[rollIcon % G.IKEYS.length]].svg; return; }
       const I = ITEMS[it], cnt = k.cnt > 1 ? `<span class="cnt">×${k.cnt}</span>` : '';
-      el.innerHTML = I.svg + cnt; el.classList.add('has');
-      $('#itemName').innerHTML = `<b>${I.n}</b><small>${I.d}${isTouch ? '' : ' · X키'}</small>`;
+      el.innerHTML = I.svg + cnt + `<em class="tag" style="background:${ITAGS[I.t][1]}">${ITAGS[I.t][0]}</em>`; el.classList.add('has'); el.style.borderColor = ITAGS[I.t][1];
+      $('#itemName').innerHTML = `<b>${I.n}</b><small>${isTouch ? '' : 'X키로 사용'}</small>`;
       btn.innerHTML = I.svg + cnt + '<i>누르면 사용</i>'; btn.classList.add('has');
-      if (!seenItems.has(it)) { seenItems.add(it); toast(`${I.n}: ${I.d}`); }
+    },
+    got(k) {
+      const it = k.item; if (!it) return; const I = ITEMS[it], g = ITAGS[I.t], c = $('#getCard');
+      c.innerHTML = `<div class="gi" style="border-color:${g[1]}">${I.svg}</div><div class="gt"><em style="background:${g[1]}">${g[0]}</em><b>${I.n}</b><small>${I.d}</small><i>${isTouch ? '아이템 버튼을 눌러 사용' : 'X키로 사용'}</i></div>`;
+      c.hidden = false; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
+      clearTimeout(c._t); c._t = setTimeout(() => { c.hidden = true; }, seenItems.has(it) ? 1800 : 3200); seenItems.add(it);
     },
     bones(k, d) {
       drawBones(k.treats);
@@ -91,8 +96,10 @@ import { createMP } from './mp.js';
   roster.querySelectorAll('.dog').forEach(b => (b.onclick = () => { sel = +b.dataset.i; save(); prioritize(sel); updMenu(); initAudio(); bark(G && G.PITCH ? G.PITCH[CHARS[sel].id] : 1); if (MP) { G.sel = sel; MP.publish(); } }));
   $('#diff').innerHTML = Object.keys(DIFF).map(k => `<button class="seg" data-d="${k}">${DIFF[k].n}</button>`).join('');
   $('#diff').querySelectorAll('.seg').forEach(b => (b.onclick = () => { diff = b.dataset.d; save(); updMenu(); }));
-  $('#qual').innerHTML = Object.keys(QUALITY).map(k => `<button class="seg" data-q="${k}">${QUALITY[k].n}</button>`).join('');
-  $('#qual').querySelectorAll('.seg').forEach(b => (b.onclick = () => { qual = b.dataset.q; save(); R.setQuality(qual); applyQuality(); updMenu(); }));
+  // item guide (도감)
+  $('#dexList').innerHTML = Object.keys(ITAGS).map(t => Object.keys(ITEMS).filter(k => ITEMS[k].t === t).map(k => { const I = ITEMS[k]; return `<li><span class="gi" style="border-color:${ITAGS[t][1]}">${I.svg}</span><span><em style="background:${ITAGS[t][1]}">${ITAGS[t][0]}</em><b>${I.n}</b><small>${I.d}</small></span></li>`; }).join('')).join('');
+  $('#dexM').onclick = $('#dexBtn2').onclick = () => { $('#dex').hidden = false; };
+  $('#dexClose').onclick = () => { $('#dex').hidden = true; };
   function applyQuality() { if (W && W.veg) W.veg.forEach(g => g.traverse(m => { if (m.isInstancedMesh) m.castShadow = qual === 'high' && g.castShadowDefault; })); if (W && W.grass) W.grass.userData.chunks.forEach(c => { c.count = Math.round(c.userData.max * R.q.grass); }); if (W) W.fur.forEach(f => { f.count = Math.max(R.q.fur, 4); }); }
   function updMenu() {
     const c = CHARS[sel];
@@ -100,7 +107,6 @@ import { createMP } from './mp.js';
     $('#sSpd').style.width = c.spd * 20 + '%'; $('#sAcc').style.width = c.acc * 20 + '%'; $('#sHdl').style.width = c.hdl * 20 + '%';
     roster.querySelectorAll('.dog').forEach((b, i) => b.classList.toggle('on', i === sel));
     $('#diff').querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b.dataset.d === diff));
-    $('#qual').querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b.dataset.q === qual));
     const ready = kartsDone === NC;
     $('#start').disabled = !ready; $('#start').textContent = ready ? '출발! 멍!' : `강아지 준비 중… ${kartsDone}/${NC}`;
     if (G && G.state === 'menu') { G.sel = sel; G.showcase(); }
@@ -227,8 +233,7 @@ import { createMP } from './mp.js';
     perf.cool = Math.max(0, perf.cool - rawDt); if (perf.cool > 0) return;
     perf.t += rawDt; perf.n++; perf.acc += rawDt;
     if (perf.t > 4) { const fps = perf.n / perf.acc; perf.t = perf.n = perf.acc = 0;
-      if (fps < 38 && R.prScale > 0.75) { R.setQuality(qual, R.prScale - 0.25); applyQuality(); perf.cool = 2; }
-      else if (fps < 38 && qual !== 'low') { qual = qual === 'high' ? 'mid' : 'low'; R.setQuality(qual); applyQuality(); save(); perf.cool = 3; toast(`부드럽게 돌아가도록 그래픽을 '${QUALITY[qual].n}'으로 낮췄어요`); } }
+      if (fps < 34 && R.prScale > 0.8) { R.setQuality(qual, R.prScale - 0.1); applyQuality(); perf.cool = 2; } }
   }
 
   // ---------- HUD ----------

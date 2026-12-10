@@ -102,6 +102,101 @@ export function buildFun(scene, W) {
     }
   }
 
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), sv = new THREE.Vector3();
+
+  // ---------- label sprite helper ----------
+  const signTex = (txt, bg, fg = '#241b2f') => tex(canvas(512, 160, g => { g.fillStyle = bg; g.strokeStyle = '#241b2f'; g.lineWidth = 12; g.beginPath(); g.roundRect(8, 8, 496, 144, 36); g.fill(); g.stroke(); g.fillStyle = fg; g.font = '78px "Black Han Sans", Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 256, 86); }));
+  const signBoard = (txt, bg, w = 5.2) => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.3125), new THREE.MeshStandardMaterial({ map: signTex(txt, bg), side: THREE.DoubleSide, roughness: 0.7 })); b.position.y = 3.6; g.add(b); for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.6, 6), M.darkMetal); p.position.set(sx * w * 0.42, 1.8, -0.05); g.add(p); } return g; };
+
+  // ---------- dig spots: run through the loose dirt to dig up an item (or a bone) ----------
+  F.digs = [];
+  {
+    const dirt = std('#8a5a33', { roughness: 1 }), dark = std('#5e3a1e', { roughness: 1 }), pebble = std('#b9ab95', { roughness: 0.9 });
+    const moundG = new THREE.SphereGeometry(2.4, 18, 10, 0, TAU, 0, Math.PI / 2); { const p = moundG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), n = 1 + 0.12 * Math.sin(x * 3.1 + z * 1.7) + 0.08 * Math.sin(z * 4.3); p.setX(i, x * n); p.setZ(i, z * n); p.setY(i, p.getY(i) * 0.42); } moundG.computeVertexNormals(); }
+    for (const [i, lat] of [[700, 8], [1005, -8], [1585, 8], [2115, -8]]) {
+      const g = new THREE.Group(), m = new THREE.Mesh(moundG, dirt); g.add(m);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(1.1, 16).rotateX(-Math.PI / 2), dark); hole.position.set(0.3, 1.02, 0.1); g.add(hole);
+      for (let k = 0; k < 7; k++) { const pb = new THREE.Mesh(new THREE.SphereGeometry(0.18 + rand() * 0.15, 7, 5), k % 2 ? pebble : dark); const a = rand() * TAU, r = 2.5 + rand() * 0.8; pb.position.set(Math.cos(a) * r, 0.1, Math.sin(a) * r); g.add(pb); }
+      // a bone sticking out so it reads as "dig here"
+      const bone = new THREE.Group(), bm = std('#fff3d6', { roughness: 0.6 }); bone.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 8), bm)); for (const sy of [-1, 1]) for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), bm); b.position.set(sx * 0.15, sy * 0.58, 0); bone.add(b); } bone.position.set(-0.4, 1.5, -0.2); bone.rotation.set(0.3, 0, 0.5); bone.scale.setScalar(1.7); bone.userData.dyn = true; g.add(bone); g.scale.setScalar(1.3);
+      place(g, i, lat);
+      const sg = signBoard('땅파기! 🐾', '#ffd23f', 4.2); place(sg, wi(i - 8), lat + Math.sign(lat) * 3.2, 0, Math.PI);
+      const [x, y, z] = T.at(i, lat); m.userData.dyn = true; F.digs.push({ i, lat, x, y, z, m, bone, t: 0 });
+    }
+  }
+
+  // ---------- BBQ grill in town: the sausage smell drags dogs toward the kerb ----------
+  {
+    const i = 1185, sd = 1, lat = T.ROAD + 4.5, g = new THREE.Group();
+    const black = std('#26222b', { roughness: 0.5, metalness: 0.5 }), wood = std('#8a5a2b', { roughness: 0.9 });
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(1.4, 18, 10, 0, TAU, Math.PI / 2, Math.PI / 2), black); bowl.position.y = 2.2; g.add(bowl);
+    const grate = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.06, 18), std('#888', { metalness: 1, roughness: 0.4 })); grate.position.y = 2.2; g.add(grate);
+    for (let k = 0; k < 3; k++) { const a = k / 3 * TAU, l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), black); l.position.set(Math.cos(a) * 0.9, 1.0, Math.sin(a) * 0.9); l.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25); g.add(l); }
+    const sm = std('#c9472f', { roughness: 0.35 }); for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.8, 4, 8).rotateZ(Math.PI / 2), sm); c.position.set(0, 2.32, -0.8 + k * 0.4); g.add(c); }
+    const table = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.15, 1.3), wood); table.position.set(2.6, 1.6, 0); g.add(table);
+    for (const [dx, dz] of [[1.5, -0.5], [3.7, -0.5], [1.5, 0.5], [3.7, 0.5]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.12), wood); l.position.set(dx, 0.8, dz); g.add(l); }
+    const umb = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.0, 12, 1, true), new THREE.MeshStandardMaterial({ map: tex(canvas(128, 32, gg => { for (let k = 0; k < 8; k++) { gg.fillStyle = k % 2 ? '#fff' : '#e63946'; gg.fillRect(k * 16, 0, 16, 32); } })), side: THREE.DoubleSide })); umb.position.set(2.6, 4.2, 0); g.add(umb);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.2, 6), M.darkMetal); pole.position.set(2.6, 2.1, 0); g.add(pole);
+    place(g, i, lat, 0, Math.PI / 2);
+    place(signBoard('🌭 냄새 주의!', '#ffffff', 4.6), wi(i - 34), T.ROAD + 3, 0, Math.PI);
+    // smoke puffs
+    const SMN = 40, sg = new THREE.BufferGeometry(), spos = new Float32Array(SMN * 3), sal = new Float32Array(SMN);
+    sg.setAttribute('position', new THREE.BufferAttribute(spos, 3)); sg.setAttribute('alpha', new THREE.BufferAttribute(sal, 1));
+    const smat = new THREE.ShaderMaterial({ uniforms: { map: { value: dropTex } }, transparent: true, depthWrite: false,
+      vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = 260.0 / -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform sampler2D map; varying float vA; void main(){ vec4 c = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(0.93, 0.9, 0.86), c.a * vA * 0.45); }' });
+    const pts = new THREE.Points(sg, smat); pts.frustumCulled = false; scene.add(pts);
+    const [gx, gy, gz] = T.at(i, lat, 2.4);
+    F.bbq = { i, sd, pts, sg, spos, sal, gx, gy, gz, list: Array.from({ length: SMN }, (_, k) => ({ age: k / SMN * 4 })), cd: new Map() };
+  }
+
+  // ---------- bouncy beds in the bedroom: a launch pad lane ----------
+  F.beds = [];
+  {
+    const mat = new THREE.MeshStandardMaterial({ map: tex(canvas(128, 128, g => { g.fillStyle = '#f7f3ff'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8fb8ff'; for (let k = 0; k < 128; k += 32) g.fillRect(k, 0, 14, 128); g.fillStyle = 'rgba(255,255,255,.7)'; for (let y = 16; y < 128; y += 32) for (let x = 8; x < 128; x += 32) { g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); } })), roughness: 0.85 });
+    const frame = std('#b5835a', { roughness: 0.7 }), pil = std('#ffffff', { roughness: 0.9 }), pinkP = std('#ffb3c7', { roughness: 0.9 });
+    for (const [i, lat] of [[1745, -6.5], [1862, 6.5]]) {
+      const g = new THREE.Group(), top = new THREE.Group(); g.add(top);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.9, 7.5), mat); m.position.y = 0.75; top.add(m);
+      const f = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.4, 7.9), frame); f.position.y = 0.2; g.add(f);
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.4, 0.35), frame); hb.position.set(0, 1.2, 3.9); g.add(hb);
+      for (const [sx, pm] of [[-1.3, pil], [1.3, pinkP]]) { const pw = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8).scale(1.1, 0.35, 0.6), pm); pw.position.set(sx, 1.45, 3.0); top.add(pw); }
+      top.userData.dyn = true;
+      place(g, i, lat);
+      place(signBoard('통통 침대 ▲', '#8fb8ff', 4.2), wi(i - 26), lat + Math.sign(lat) * 6, 0, Math.PI);
+      F.beds.push({ i, lat, top, sq: 0 });
+    }
+  }
+
+  // ---------- bubble machine on the bridge: pop bubbles for little speed kicks ----------
+  {
+    const i0 = 1470, mlat = -(T.ROAD + 2.4), g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.4), std('#7c4ddb', { roughness: 0.4 })); body.position.y = 0.7; g.add(body);
+    const fan = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.1, 6, 18), std('#ffd23f')); fan.position.set(0, 1.0, 0.75); g.add(fan); fan.userData.dyn = true;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), std('#bfe9ff', { emissive: '#4cc9ff', emissiveIntensity: 0.6 })); face.position.set(0, 1.0, 0.71); g.add(face);
+    place(g, i0, mlat, 0, -Math.PI / 2);
+    const BN = 36, bgm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 14, 10), new THREE.MeshStandardMaterial({ color: '#dff4ff', emissive: '#7fd6ff', emissiveIntensity: 0.25, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.45, depthWrite: false }), BN);
+    bgm.frustumCulled = false; scene.add(bgm);
+    const cols = ['#ffd6f0', '#d6f0ff', '#e8ffd6', '#fff3c4']; for (let k = 0; k < BN; k++) bgm.setColorAt(k, new THREE.Color(cols[k % 4]));
+    const spawn = (b, first) => { b.i = i0 + (rand() - 0.5) * 70; b.lat = mlat + 1; b.v = 2.5 + rand() * 3; b.h = 1.4 + rand() * 2.4; b.ph = rand() * TAU; b.life = first ? rand() * 12 : 0; b.s = 0.7 + rand() * 0.6; b.pop = 0; };
+    const list = Array.from({ length: BN }, () => { const b = {}; spawn(b, true); return b; });
+    F.bub = { m: bgm, list, spawn, fan, i0 };
+  }
+
+  // ---------- party bunting strung across the road ----------
+  {
+    const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.45, 0, 0, 0.45, 0, 0, 0, -0.9, 0], 3)); tri.computeVertexNormals();
+    const spots = [40, 1062, 1215, 1455, 1545, 2335], per = 22, fl = new THREE.InstancedMesh(tri, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }), spots.length * per);
+    const poleG = new THREE.CylinderGeometry(0.12, 0.14, 8.5, 6).translate(0, 4.25, 0), poles = new THREE.InstancedMesh(poleG, M.darkMetal, spots.length * 2);
+    const bc = ['#ff6f91', '#ffd23f', '#35d6a0', '#4cc9ff', '#ffffff', '#ff9f1c']; let n = 0, pn = 0;
+    for (const i of spots) {
+      const L = T.ROAD + 3.2, [ax, ay, az] = T.at(i, -L), [bx, by, bz] = T.at(i, L), top = Math.max(ay, by) + 8.2;
+      for (const [px, py, pz] of [[ax, ay, az], [bx, by, bz]]) { m4.makeTranslation(px, py, pz); poles.setMatrixAt(pn++, m4); }
+      for (let k = 0; k < per; k++) { const f = (k + 0.5) / per, x = lerp(ax, bx, f), z = lerp(az, bz, f), y = top - Math.sin(f * Math.PI) * 1.6; e.set(0, T.heading(i), 0); q.setFromEuler(e); v.set(x, y, z); m4.compose(v, q, s1); fl.setMatrixAt(n, m4); fl.setColorAt(n, new THREE.Color(bc[k % bc.length])); n++; }
+    }
+    scene.add(fl, poles); poles.castShadow = true;
+  }
+
   // ---------- scenery that moves ----------
   // hot-air balloons with paw prints
   const balloonTex = c => tex(canvas(256, 256, g => { const cols = c; for (let k = 0; k < 8; k++) { g.fillStyle = cols[k % cols.length]; g.fillRect(k * 32, 0, 32, 256); } g.fillStyle = 'rgba(255,255,255,.9)'; for (const [x, y] of [[64, 120], [192, 120]]) { g.beginPath(); g.ellipse(x, y + 10, 18, 15, 0, 0, TAU); g.fill(); for (const [dx, dy] of [[-16, -12], [-6, -22], [6, -22], [16, -12]]) { g.beginPath(); g.ellipse(x + dx, y + dy, 5, 7, 0, 0, TAU); g.fill(); } } }));
@@ -142,7 +237,6 @@ export function buildFun(scene, W) {
   }
 
   // ---------- runtime ----------
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), sv = new THREE.Vector3();
   F.update = (dt, t, karts, hooks) => {
     // sprinklers / hydrant: spray a band across the road; dogs running through it get a cool-down dash
     for (const w of F.water) {
@@ -197,6 +291,33 @@ export function buildFun(scene, W) {
       const [x, y, z] = T.at(b.i, lat); b.m.position.set(x, y + b.r, z); const h = T.heading(b.i); b.m.rotation.set(0, h, -b.roll); b.x = x; b.z = z;
       for (const k of karts) if (Math.hypot(k.x - x, k.z - z) < b.r + 1.1 && k.y < y + b.r * 1.6) hooks.ball(k, b);
     }
+    // dig spots
+    for (const d of F.digs) {
+      if (d.t > 0) { d.t -= dt; const s = d.t > 7 ? 0.25 : 1 - Math.min(d.t / 7, 1) * 0.75; d.m.scale.set(1, s, 1); d.bone.visible = d.t <= 0; continue; }
+      for (const k of karts) if (Math.hypot(k.x - d.x, k.z - d.z) < 3.6 && !k.air) { d.t = 8; d.bone.visible = false; hooks.dig(k, d); break; }
+    }
+    // BBQ smell: a sideways pull toward the grill, strongest right next to it
+    { const B = F.bbq, near = hooks.near(B.i, 140);
+      if (near) { for (let k = 0; k < B.list.length; k++) { const p = B.list[k]; p.age += dt; if (p.age > 4) p.age -= 4; const a = p.age, j = k * 3, ri = B.i, drift = -a * 3.2; B.spos[j] = B.gx + RX[ri] * drift * B.sd + Math.sin(a * 2 + k) * 0.8; B.spos[j + 1] = B.gy + a * 1.4; B.spos[j + 2] = B.gz + RZ[ri] * drift * B.sd + TX[ri] * Math.sin(a + k) * 1.2; B.sal[k] = Math.min(1, a * 2) * (1 - a / 4); } B.sg.attributes.position.needsUpdate = true; B.sg.attributes.alpha.needsUpdate = true; }
+      B.pts.visible = near;
+      for (const k of karts) { const a = Math.abs(along(k.idx, B.i)) * SEG; if (a > 26 || k.zoom > 0) continue; const f = 1 - a / 26, pull = 5.5 * f * dt * B.sd; k.x += RX[k.idx] * pull; k.z += RZ[k.idx] * pull; if ((B.cd.get(k) || 0) < t) { B.cd.set(k, t + 6); hooks.smell(k); } } }
+    // bouncy beds
+    for (const b of F.beds) {
+      b.sq = Math.max(0, b.sq - dt); b.top.scale.y = 1 - Math.sin(b.sq * 14) * b.sq * 0.6; b.top.position.y = 0;
+      for (const k of karts) { const a = along(k.idx, b.i) * SEG; if (Math.abs(a) < 3.6 && Math.abs(k.lat - b.lat) < 2.9 && !k.air && (k.bedCd || 0) < t) { k.bedCd = t + 1; b.sq = 0.5; hooks.bounce(k); } }
+    }
+    // bubbles drift across the bridge and pop on contact
+    { const Bu = F.bub, near = hooks.near(Bu.i0, 160); Bu.m.visible = near;
+      if (near) { Bu.fan.rotation.z = t * 8;
+        Bu.list.forEach((b, k) => {
+          b.life += dt; if (b.pop > 0) { b.pop -= dt; if (b.pop <= 0) Bu.spawn(b); }
+          const lat = b.lat + b.life * b.v, out = lat > T.ROAD + 4;
+          if (out) Bu.spawn(b);
+          const [x, y, z] = T.at(b.i, b.lat + b.life * b.v, b.h + Math.sin(t * 1.5 + b.ph) * 0.6);
+          const sc = b.pop > 0 ? b.s * (1 + (0.15 - b.pop) * 12) : Math.min(1, b.life * 2) * b.s;
+          if (b.pop <= 0) for (const kk of karts) if (Math.abs(kk.x - x) < 1.9 && Math.abs(kk.z - z) < 1.9 && Math.abs(kk.y + 1.3 - y) < 2.2) { b.pop = 0.15; hooks.pop(kk); break; }
+          v.set(x, y, z); sv.setScalar(b.pop > 0 && b.pop < 0.05 ? 0.001 : sc); m4.compose(v, q.identity(), sv); Bu.m.setMatrixAt(k, m4);
+        }); Bu.m.instanceMatrix.needsUpdate = true; } }
     // scenery
     for (const B of F.balloons) { B.g.position.set(B.x + Math.sin(t * 0.05 + B.ph) * 30, B.y + Math.sin(t * 0.3 + B.ph) * 3, B.z + Math.cos(t * 0.04 + B.ph) * 30); B.g.rotation.y = t * 0.05 + B.ph; }
     if (F.windmill) F.windmill.rotation.z = t * 0.6;

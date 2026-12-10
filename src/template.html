@@ -104,6 +104,15 @@ button:disabled{opacity:.55;cursor:wait}
 .phone{width:56px;height:96px;margin:0 auto;border:5px solid #fff;border-radius:12px;animation:rot 2.2s ease-in-out infinite}
 @keyframes rot{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media (prefers-reduced-motion:reduce){.phone{animation:none;transform:rotate(-90deg)}}
+#item .tag{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);font-style:normal;font-size:11px;color:#fff;border:2px solid var(--ink);border-radius:999px;padding:0 6px;white-space:nowrap;line-height:1.35}
+#getCard{position:absolute;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:rgba(255,250,240,.96);border:3px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);padding:10px 16px 10px 10px;width:max-content;max-width:min(500px,calc(100% - 420px));pointer-events:none;z-index:6}
+#getCard.show{animation:gcard 3.2s ease-out forwards}@keyframes gcard{0%{opacity:0;transform:translate(-50%,-14px) scale(.85)}8%{opacity:1;transform:translate(-50%,0) scale(1.04)}14%{transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0}}
+.gi{flex:none;width:64px;height:64px;border-radius:16px;border:3px solid;background:#fff;display:grid;place-items:center}.gi svg{width:50px;height:50px}
+.gt{display:flex;flex-direction:column;gap:1px;min-width:0}.gt b,.dexl b{font-weight:400;font-size:22px;line-height:1.1}.gt small,.dexl small{font-size:14px;line-height:1.3;color:#4a3f55}.gt i{font-style:normal;font-size:12px;color:#8a7f95}
+.gt em,.dexl em{align-self:flex-start;font-style:normal;font-size:11px;color:#fff;border:2px solid var(--ink);border-radius:999px;padding:0 7px;line-height:1.4}
+.dexl{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.dexl li{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:6px}.dexl li>span:last-child{display:flex;flex-direction:column;gap:1px}.dexl .gi{width:52px;height:52px}.dexl .gi svg{width:40px;height:40px}.dexl b{font-size:18px}.dexl small{font-size:13px}
+@media (max-height:430px){#getCard{max-width:calc(100% - 330px);padding:6px 12px 6px 6px}#getCard .gi{width:50px;height:50px}#getCard .gi svg{width:38px;height:38px}#getCard b{font-size:18px}#getCard small{font-size:12px}}
 #toast{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(36,27,47,.88);color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;z-index:30;pointer-events:none;white-space:nowrap}
 .opts button{font-size:15px;padding:8px}
 .tb.dn{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
@@ -198,8 +207,7 @@ tr.me td{background:var(--mus)}
    <div class="stat">가속<div class="bar"><i id="sAcc"></i></div></div>
    <div class="stat">핸들링<div class="bar"><i id="sHdl"></i></div></div></div>
    <div class="row">난이도 <span class="row" id="diff"></span></div>
-   <div class="row">그래픽 <span class="row" id="qual"></span></div>
-   <div class="row setrow">설정 <button class="seg" id="muteM">소리 켬</button><button class="seg" id="fsM" hidden>전체화면</button><button class="seg" id="credM">모델 출처</button></div>
+   <div class="row setrow">설정 <button class="seg" id="muteM">소리 켬</button><button class="seg" id="fsM" hidden>전체화면</button><button class="seg" id="dexM">아이템 도감</button><button class="seg" id="credM">모델 출처</button></div>
    <div class="online" id="online">
     <div class="row onhead"><b>온라인</b><span id="onStatus">연결 중…</span></div>
     <div class="onlist" id="onList"></div>
@@ -226,6 +234,7 @@ tr.me td{background:var(--mus)}
  <canvas id="speedo" width="400" height="400"></canvas>
  <div id="msg"></div>
  <div id="jumpHint" hidden>▲ 점프!</div>
+ <div id="getCard" hidden></div>
 </div>
 
 <div id="touch" hidden>
@@ -239,7 +248,7 @@ tr.me td{background:var(--mus)}
 <div id="pause" class="ov" hidden style="background:rgba(36,27,47,.35)">
  <div class="card"><h2>잠깐 쉬어요</h2><p>나르가 물 한 모금 마시는 중</p>
   <div class="btns"><button class="p" id="resume">계속하기</button><button id="restart1">다시 시작</button><button id="toMenu1">캐릭터 선택</button></div>
-  <div class="btns opts"><button id="tiltBtn" hidden>조향: 드래그</button><button id="assistBtn" hidden>조향 보조: 켬</button><button id="fsBtn2" hidden>전체화면</button><button id="muteBtn2">소리 켬</button><button id="credBtn2">모델 출처</button></div></div>
+  <div class="btns opts"><button id="tiltBtn" hidden>조향: 드래그</button><button id="assistBtn" hidden>조향 보조: 켬</button><button id="fsBtn2" hidden>전체화면</button><button id="muteBtn2">소리 켬</button><button id="dexBtn2">아이템 도감</button><button id="credBtn2">모델 출처</button></div></div>
 </div>
 
 <div id="result" class="ov" hidden style="background:rgba(36,27,47,.35)">
@@ -253,6 +262,11 @@ tr.me td{background:var(--mus)}
  <div class="card"><h2>3D 모델 출처</h2><p>나르는 사진으로 만든 모델이고, 다른 강아지들은 아래 무료 공개(CC BY 4.0) 모델을 게임에 맞게 다시 칠하고 체형을 바꿔 사용했어요. 원작자분들께 감사드려요!</p>
   <ul class="cred"><li><b>보리·콩이·다운</b> — <a href="https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474" target="_blank" rel="noopener">“Animated Dog, Shiba Inu”</a> by quander · CC BY 4.0 · 색·체형 변형</li><li><b>초코</b> — <a href="https://sketchfab.com/3d-models/dog-dachshund-tacsko-046f4d21810e4bf68feabe393a6b83cf" target="_blank" rel="noopener">“Dog Dachshund -Tacskó”</a> by PAndras · CC BY 4.0 · 색·체형 변형</li><li><b>까미</b> — <a href="https://sketchfab.com/3d-models/retriever-6ff3ec85501e444db8d0161c0dcfaedb" target="_blank" rel="noopener">“Retriever”</a> by FainoDS · CC BY 4.0 · 색·체형 변형</li><li><b>해피</b> — <a href="https://sketchfab.com/3d-models/fleegle-the-beagle-fa387247575344d8af81c6932ae80887" target="_blank" rel="noopener">“fleegle the Beagle”</a> by nyan cat · CC BY 4.0 · 색·체형 변형</li><li><b>점박이</b> — <a href="https://sketchfab.com/3d-models/terrier-54e67354447b41caa943c7ebd66b9732" target="_blank" rel="noopener">“Terrier”</a> by InaweofGod · CC BY 4.0 · 색·체형 변형</li><li><b>구름</b> — <a href="https://sketchfab.com/3d-models/jack-russell-45f1bbf15b67488fba6bea6822d8a7c3" target="_blank" rel="noopener">“Jack Russell”</a> by FainoDS · CC BY 4.0 · 색·체형 변형</li></ul>
   <div class="btns"><button class="p" id="credClose">닫기</button></div></div>
+</div>
+<div id="dex" class="ov" hidden style="background:rgba(36,27,47,.45)">
+ <div class="card"><h2>아이템 도감</h2><p>발바닥 상자를 지나가면 아이템이 나와요. 뒤처질수록 강한 아이템이 잘 나와요.</p>
+  <ul class="dexl" id="dexList"></ul>
+  <div class="btns"><button class="p" id="dexClose">닫기</button></div></div>
 </div>
 <div id="toast" hidden></div>
 <div id="rotate" class="ov" hidden><div class="rbox"><div class="phone"></div><h2>폰을 가로로 돌려주세요</h2><p>가로 화면에서 조작이 훨씬 편해요</p><button class="seg" id="rotateSkip">세로로 계속하기</button></div></div>
