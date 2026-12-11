@@ -13,6 +13,7 @@ export function initAudio() {
     crowd = loop('bandpass', 1100, 0.6);
     const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.35; lg.gain.value = 300; lfo.connect(lg); lg.connect(crowd.fl.frequency); lfo.start();
   } catch (e) { AC = null; }
+  if (AC && music.last) music(music.last);
 }
 export function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.6; }
 export const isMuted = () => muted;
@@ -103,3 +104,59 @@ export function ambience(speed, crowdNear) {
   if (crowd.g.gain.value < 0.025 || crowdNear > 0) crowd.g.gain.setTargetAtTime(muted ? 0 : 0.008 + crowdNear * 0.05, t, 0.5);
 }
 export const engine = () => {};
+
+// ---------- background music: a toy-piano tune, synthesised and sequenced live ----------
+// Original 8-bar loop over C–Am–F–G. Modes: 'menu' (slow, no drums), 'race', 'final' (faster, a tone up), 'off'.
+const NN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const midi = s => 12 * (+s.slice(-1) + 1) + NN[s[0]] + (s[1] === '#' ? 1 : 0);
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+const MEL = [
+  'E5 G5 A5 G5 E5 - C5 -', 'D5 E5 G5 - E5 D5 C5 -', 'C5 E5 A5 . G5 E5 C5 -', 'B4 C5 E5 - D5 C5 A4 -',
+  'A4 C5 F5 . E5 F5 A5 -', 'G5 F5 E5 F5 C5 - A4 -', 'B4 D5 G5 . F5 E5 D5 B4', 'C5 - E5 G5 C6 . . -',
+].map(b => b.split(' '));
+const MEL2 = [ // second time round: answer phrase
+  'G5 . E5 G5 C6 . B5 A5', 'G5 E5 D5 E5 C5 - - -', 'A5 . E5 A5 C6 . B5 A5', 'G5 E5 C5 E5 A4 - - -',
+  'F5 A5 C6 A5 G5 F5 E5 F5', 'A5 G5 F5 E5 D5 - C5 -', 'D5 G5 B5 G5 F5 D5 B4 D5', 'C5 E5 G5 E5 C5 - - -',
+].map(b => b.split(' '));
+const CH = [['C3', [0, 4, 7]], ['C3', [0, 4, 7]], ['A2', [0, 3, 7]], ['A2', [0, 3, 7]], ['F2', [0, 4, 7]], ['F2', [0, 4, 7]], ['G2', [0, 4, 7]], ['G2', [0, 4, 7]]];
+let mus = null, musMode = 'off', musWant = 'menu', musStep = 0, musT = 0, musTimer = null, musOn = true;
+try { musOn = localStorage.getItem('nargp-music') !== '0'; } catch (e) { }
+function mVoice(t, f, dur, type, vol, dec, dest = mus) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, dec));
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + Math.max(dur, dec) + 0.03);
+}
+function toyPiano(t, m, dur, vol) { const f = hz(m); mVoice(t, f, dur, 'triangle', vol, 0.32); mVoice(t, f * 2, dur * 0.5, 'sine', vol * 0.35, 0.18); mVoice(t, f * 4.02, 0.05, 'sine', vol * 0.12, 0.06); }
+function glock(t, m, vol) { const f = hz(m); mVoice(t, f, 0.05, 'sine', vol, 0.45); mVoice(t, f * 2.76, 0.03, 'sine', vol * 0.25, 0.12); }
+function bassPluck(t, m, vol) { const f = hz(m); mVoice(t, f, 0.12, 'triangle', vol, 0.2); mVoice(t, f * 2, 0.06, 'square', vol * 0.08, 0.08); }
+function kick(t, vol) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.12); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); o.connect(g); g.connect(mus); o.start(t); o.stop(t + 0.18); }
+function hat(t, vol, len = 0.03) { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = NB; fl.type = 'highpass'; fl.frequency.value = 7000; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(fl); fl.connect(g); g.connect(mus); s.start(t, Math.random()); s.stop(t + len + 0.01); }
+function clap(t, vol) { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = NB; fl.type = 'bandpass'; fl.frequency.value = 1500; fl.Q.value = 0.8; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); s.connect(fl); fl.connect(g); g.connect(mus); s.start(t, Math.random()); s.stop(t + 0.1); }
+function musTick() {
+  if (!AC || !mus) return;
+  if (musWant !== musMode && musStep % 16 === 0) { musMode = musWant; if (musMode !== 'off') musStep = musStep % 256; }
+  if (musMode === 'off') { musT = AC.currentTime + 0.05; return; }
+  const bpm = musMode === 'menu' ? 104 : musMode === 'final' ? 166 : 150, sd = 60 / bpm / 4, up = musMode === 'final' ? 2 : 0, race = musMode !== 'menu';
+  if (musT < AC.currentTime) musT = AC.currentTime + 0.05;
+  while (musT < AC.currentTime + 0.15) {
+    const t = musT, s = musStep % 256, loop = Math.floor(s / 128), bar = Math.floor(s / 16) % 8, st = s % 16, [root, tri] = CH[bar], r = midi(root) + up;
+    // melody on 8th notes
+    if (st % 2 === 0) { const mel = (loop ? MEL2 : MEL)[bar], n = mel[st / 2]; if (n !== '-' && n !== '.') { let len = 1; for (let k = st / 2 + 1; k < 8 && mel[k] === '.'; k++) len++; toyPiano(t, midi(n) + up, sd * 2 * len * 0.9, race ? 0.16 : 0.13); } }
+    // bass: root / octave / fifth bounce
+    if (st % 4 === 0) bassPluck(t, r + [0, 12, 7, 12][st / 4], race ? 0.2 : 0.13);
+    // sparkle arpeggio
+    if (race ? st % 2 === 1 : st % 4 === 2) glock(t, r + 24 + tri[(st >> 1) % 3] + (st > 8 ? 12 : 0), race ? 0.035 : 0.03);
+    if (race) { if (st === 0 || st === 8 || (st === 10 && bar % 2)) kick(t, 0.32); if (st === 4 || st === 12) clap(t, 0.07); if (st % 2 === 0) hat(t, st % 4 === 2 ? 0.05 : 0.025); }
+    if (s === 252 && race) woof(t, 1.7, 0.08, 0.14); // a little yip at the turnaround
+    musT += sd; musStep++;
+  }
+}
+export function music(mode) {
+  musWant = musOn ? mode : 'off'; music.last = mode;
+  if (!AC) return;
+  if (!mus) { mus = AC.createGain(); mus.gain.value = 0.55; mus.connect(master); musTimer = setInterval(musTick, 25); }
+  if (musMode === 'off' && musWant !== 'off') { musMode = musWant; musStep = 0; musT = AC.currentTime + 0.08; }
+}
+export function musicDuck(on) { if (mus && AC) mus.gain.setTargetAtTime(on ? 0.18 : 0.55, AC.currentTime, 0.2); }
+export function setMusic(on) { musOn = on; try { localStorage.setItem('nargp-music', on ? '1' : '0'); } catch (e) { } music(music.last || 'menu'); if (!on && AC) { musMode = 'off'; } }
+export const isMusicOn = () => musOn;

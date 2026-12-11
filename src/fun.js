@@ -113,7 +113,7 @@ export function buildFun(scene, W) {
   {
     const dirt = std('#8a5a33', { roughness: 1 }), dark = std('#5e3a1e', { roughness: 1 }), pebble = std('#b9ab95', { roughness: 0.9 });
     const moundG = new THREE.SphereGeometry(2.4, 18, 10, 0, TAU, 0, Math.PI / 2); { const p = moundG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), n = 1 + 0.12 * Math.sin(x * 3.1 + z * 1.7) + 0.08 * Math.sin(z * 4.3); p.setX(i, x * n); p.setZ(i, z * n); p.setY(i, p.getY(i) * 0.42); } moundG.computeVertexNormals(); }
-    for (const [i, lat] of [[700, 8], [1005, -8], [1585, 8], [2115, -8]]) {
+    for (const [i, lat] of [[455, 8], [870, -8], [1395, 8], [1830, -8.5], [2275, 8]]) { // halfway between item-box rows (190, 720, 1130, 1660, 2010)
       const g = new THREE.Group(), m = new THREE.Mesh(moundG, dirt); g.add(m);
       const hole = new THREE.Mesh(new THREE.CircleGeometry(1.1, 16).rotateX(-Math.PI / 2), dark); hole.position.set(0.3, 1.02, 0.1); g.add(hole);
       for (let k = 0; k < 7; k++) { const pb = new THREE.Mesh(new THREE.SphereGeometry(0.18 + rand() * 0.15, 7, 5), k % 2 ? pebble : dark); const a = rand() * TAU, r = 2.5 + rand() * 0.8; pb.position.set(Math.cos(a) * r, 0.1, Math.sin(a) * r); g.add(pb); }

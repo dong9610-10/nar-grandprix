@@ -45,3 +45,8 @@ npm run build
 | 해피 | [fleegle the Beagle](https://sketchfab.com/3d-models/fleegle-the-beagle-fa387247575344d8af81c6932ae80887) | nyan cat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 점박이 | [Terrier](https://sketchfab.com/3d-models/terrier-54e67354447b41caa943c7ebd66b9732) | InaweofGod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 구름 | [Jack Russell](https://sketchfab.com/3d-models/jack-russell-45f1bbf15b67488fba6bea6822d8a7c3) | FainoDS | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+## 최근 업데이트
+- 🎵 귀여운 오리지널 BGM (메뉴 / 레이스 / 마지막 바퀴 템포 업), 메뉴에서 음악 켬·끔
+- 🐾 땅파기 지점을 아이템 상자 사이 중간으로 옮김 (idx 455·870·1395·1830·2275)
+- 🐶 강아지 그래픽 정리: 다운은 귀가 더 크고 몸집이 큰 진한 레드 코기, 콩이는 복슬 꼬리 / 눈이 어색하던 강아지들 눈 보정, 초코·까미 밝기 조정

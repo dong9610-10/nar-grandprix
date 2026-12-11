@@ -7,7 +7,7 @@ import { buildWorld } from './world.js';
 import { CHARS } from './dogs.js';
 import { createGame, DIFF, LAPS, ITEMS, ITAGS } from './game.js';
 import * as T from './track.js';
-import { initAudio, sfx, bark, setMuted, isMuted } from './audio.js';
+import { initAudio, sfx, bark, setMuted, isMuted, music, musicDuck, setMusic, isMusicOn } from './audio.js';
 import { clamp, lerp } from './util.js';
 import { createMP } from './mp.js';
 
@@ -118,7 +118,7 @@ import { createMP } from './mp.js';
   function enterMenu() {
     if (MP) MP.setPhase('lobby');
     keepAwake(false); $('#fsBtn').hidden = true;
-    G.sel = sel; G.diff = diff; G.paused = false; G.showcase();
+    G.sel = sel; G.diff = diff; G.paused = false; G.showcase(); music('menu'); musicDuck(false);
     $('#menu').hidden = false; $('#hud').hidden = true; $('#pause').hidden = true; $('#result').hidden = true; $('#touch').hidden = true; $('#mute').hidden = true;
     updMenu();
   }
@@ -126,7 +126,7 @@ import { createMP } from './mp.js';
     if (kartsDone < NC) return;
     initAudio(); G.sel = sel; G.diff = diff; if (!grid) landscapeNow();
     if (!grid && MP && MP.online() && MP.lobby().length > 1) { if (MP.isHost()) MP.startRace(); return; }
-    G.setupRace(grid ? { grid } : null);
+    G.setupRace(grid ? { grid } : null); music('race'); musicDuck(false);
     if (MP) MP.setPhase(grid ? 'race' : 'solo');
     $('#menu').hidden = true; $('#hud').hidden = false; $('#result').hidden = true; $('#pause').hidden = true; $('#touch').hidden = !isTouch; $('#mute').hidden = true;
     G.inp.touch = isTouch; ui.item(G.player); lastHud = {}; $('.tr').style.visibility = ''; keepAwake(true); $('#fsBtn').hidden = true;
@@ -146,7 +146,7 @@ import { createMP } from './mp.js';
       $('#solo').hidden = !multi;
     }
   }
-  $('#solo').onclick = () => { if (kartsDone < NC) return; initAudio(); G.sel = sel; G.diff = diff; G.setupRace(null); if (MP) MP.setPhase('solo'); $('#menu').hidden = true; $('#hud').hidden = false; $('#result').hidden = true; $('#touch').hidden = !isTouch; $('#mute').hidden = true; G.inp.touch = isTouch; ui.item(G.player); lastHud = {}; $('.tr').style.visibility = ''; };
+  $('#solo').onclick = () => { if (kartsDone < NC) return; initAudio(); G.sel = sel; G.diff = diff; G.setupRace(null); music('race'); musicDuck(false); if (MP) MP.setPhase('solo'); $('#menu').hidden = true; $('#hud').hidden = false; $('#result').hidden = true; $('#touch').hidden = !isTouch; $('#mute').hidden = true; G.inp.touch = isTouch; ui.item(G.player); lastHud = {}; $('.tr').style.visibility = ''; };
   $('#nick').onchange = e => { if (MP) MP.setName(e.target.value); };
   $('#newRoom').onclick = () => { const code = Math.random().toString(36).slice(2, 8); location.hash = code; };
   addEventListener('hashchange', () => { if (MP) { MP.room = (location.hash || '').replace(/^#/, '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'main'; MP.connect(); } });
@@ -155,7 +155,7 @@ import { createMP } from './mp.js';
     const u = location.href;
     if (navigator.share) { navigator.share({ title: '나르 그랑프리', text: '같이 강아지 레이스 하자! 이 링크로 들어와 🐶', url: u }).catch(() => {}); return; } (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { $('#copyLink').textContent = '복사됨!'; setTimeout(() => ($('#copyLink').textContent = '친구 초대'), 1500); }).catch(() => { $('#roomLink').style.display = 'block'; const r = document.createRange(); r.selectNodeContents($('#roomLink')); const sel2 = getSelection(); sel2.removeAllRanges(); sel2.addRange(r); }); };
   $('#start').onclick = () => startRace();
-  const togglePause = () => { if (!G || (G.state !== 'race' && G.state !== 'countdown')) return; G.paused = !G.paused; $('#pause').hidden = !G.paused; $('#mute').hidden = true; };
+  const togglePause = () => { if (!G || (G.state !== 'race' && G.state !== 'countdown')) return; G.paused = !G.paused; $('#pause').hidden = !G.paused; $('#mute').hidden = true; musicDuck(G.paused); };
   $('#pauseBtn').onclick = togglePause; $('#resume').onclick = togglePause;
   $('#restart1').onclick = $('#restart2').onclick = () => { if (G && G.mp) enterMenu(); else startRace(); };
   $('#toMenu1').onclick = $('#toMenu2').onclick = enterMenu;
@@ -221,6 +221,10 @@ import { createMP } from './mp.js';
   $('#credM').onclick = $('#credBtn2').onclick = () => { $('#credits').hidden = false; };
   $('#credClose').onclick = () => { $('#credits').hidden = true; };
   $('#muteM').onclick = () => { setMuted(!isMuted()); $('#muteM').textContent = $('#mute').textContent = $('#muteBtn2').textContent = isMuted() ? '소리 끔' : '소리 켬'; };
+  const musLbl = () => { $('#musM').textContent = $('#musBtn2').textContent = isMusicOn() ? '음악 켬' : '음악 끔'; };
+  $('#musM').onclick = $('#musBtn2').onclick = () => { initAudio(); setMusic(!isMusicOn()); musLbl(); }; musLbl();
+  // menu music starts with the first touch or key: browsers keep audio closed until then
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => initAudio(), { once: true });
   $('#fsBtn').onclick = goFS; $('#fsBtn2').onclick = goFS;
   let wake = null;
   const keepAwake = async on => { try { if (on && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => (wake = null)); } else if (!on && wake) { await wake.release(); wake = null; } } catch (er) { } };
@@ -287,6 +291,7 @@ import { createMP } from './mp.js';
     if (p.roll > 0 && Math.floor(G.raceT * 14) !== rollIcon) { rollIcon = Math.floor(G.raceT * 14); ui.item(p); sfx('tick'); }
   }
   function showResults() {
+    music('menu'); musicDuck(false);
     const order = G.karts.slice().sort((a, b) => a.rank - b.rank), P = G.player, avg = P.finT / LAPS;
     $('#rTable').innerHTML = order.map((k, i) => { const t = k.dnf ? null : k.fin ? k.finT : G.raceT + (LAPS - k.prog) * avg * 1.03; const who = esc(k.name && k.key && k.key.startsWith('p:') ? k.name : k.c.name); return `<tr class="${k.isP ? 'me' : ''}"><td>${i + 1}위</td><td>${who} <small style="opacity:.65">${k.c.breed}${k.key && k.key.startsWith('p:') && !k.isP ? ' · 친구' : ''}</small></td><td class="r">${t == null ? '기권' : fmt(t)}</td></tr>`; }).join('');
     const pr = P.rank + 1; $('#rTitle').textContent = pr === 1 ? '우승!' : pr <= 3 ? pr + '위 입상!' : pr + '위 완주';

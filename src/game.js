@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as T from './track.js';
 import { clamp, lerp, wrapA, TAU, canvas, tex } from './util.js';
-import { sfx, bark, yip, whine, howl, pant, paw, whistle, cheer, ambience } from './audio.js';
+import { sfx, bark, yip, whine, howl, pant, paw, whistle, cheer, ambience, music } from './audio.js';
 import { buildAgility, along, sIdx } from './agility.js';
 import { buildFun } from './fun.js';
 import { batchStatic } from './batch.js';
@@ -407,7 +407,7 @@ export function createGame(R, W, KV, ui) {
     if (prev > N * 0.8 && k.idx < N * 0.2) {
       k.lap++; if (k.lap >= 1) k.lapT.push(G.raceT - k.lapStart); k.lapStart = G.raceT;
       if (k.lap >= LAPS && !k.fin) { k.fin = true; k.finT = G.raceT; G.finishOrder.push(k); if (k.isP) playerFinish(); }
-      else if (k.isP && k.lap >= 0) { if (k.lap === LAPS - 1) { ui.flash('마지막 랩!', 1.5, 1); sfx('lap'); } else if (k.lap > 0) { ui.flash('LAP ' + (k.lap + 1), 1, 1); sfx('lap'); } }
+      else if (k.isP && k.lap >= 0) { if (k.lap === LAPS - 1) { ui.flash('마지막 랩!', 1.5, 1); sfx('lap'); music('final'); } else if (k.lap > 0) { ui.flash('LAP ' + (k.lap + 1), 1, 1); sfx('lap'); } }
     } else if (prev < N * 0.2 && k.idx > N * 0.8) k.lap--;
     k.prog = k.lap + k.idx / N;
     // ---- agility ----
