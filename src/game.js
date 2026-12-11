@@ -5,6 +5,8 @@ import { sfx, bark, yip, whine, howl, pant, paw, whistle, cheer, ambience, music
 import { buildAgility, along, sIdx } from './agility.js';
 import { buildFun } from './fun.js';
 import { batchStatic } from './batch.js';
+import { buildShortcuts } from './shortcuts.js';
+import { courseOf } from './courses.js';
 import { CHARS } from './dogs.js';
 import { animateRunner } from './runner.js';
 import { M } from './mats.js';
@@ -43,6 +45,8 @@ export function createGame(R, W, KV, ui) {
   const scene = R.scene, camera = R.camera;
   const AG = buildAgility(scene, W); AG.setCamera(camera);
   const FUN = buildFun(scene, W);
+  const SC = buildShortcuts(scene, W);
+  AG.setCourse(courseOf('gp'));
   const BATCH = batchStatic(scene); console.log('static batch', BATCH.before, '->', BATCH.after, 'lod', BATCH.lod);
   const PITCH = { nar: 0.95, bori: 1.1, kong: 1.15, daun: 1.08, choco: 1.0, gureum: 1.35, jeom: 0.9, kkami: 0.78, happy: 1.0 };
   const surfaceOf = k => !k.onRoad ? 'grass' : ({ 3: 'brick', 4: 'planks', 5: 'mat' })[T.ZONE[k.idx]] || 'asphalt';
@@ -125,7 +129,7 @@ export function createGame(R, W, KV, ui) {
   }
 
   // ---------- state ----------
-  const G = { assist: true, state: 'menu', karts: [], player: null, raceT: 0, cdT: 0, finishOrder: [], sel: 0, diff: 'normal', paused: false, startPress: -1, resultT: 0, wrongT: 0, camYaw: 0, leader: -1, lastLapMsg: 0, shake: 0, camRoll: 0, orbit: 0 };
+  const G = { course: 'gp', laps: LAPS, assist: true, state: 'menu', karts: [], player: null, raceT: 0, cdT: 0, finishOrder: [], sel: 0, diff: 'normal', paused: false, startPress: -1, resultT: 0, wrongT: 0, camYaw: 0, leader: -1, lastLapMsg: 0, shake: 0, camRoll: 0, orbit: 0 };
   const inp = { left: 0, right: 0, gas: 0, brake: 0, drift: 0, item: 0, touch: false };
   G.inp = inp;
   const prepped = new Set();
@@ -149,6 +153,7 @@ export function createGame(R, W, KV, ui) {
     clearItems();
     G.karts.forEach(k => { k.v.root.visible = false; k.v.label.visible = false; });
     G.karts = []; G.mp = cfg || null;
+    { const C = courseOf(G.course); G.laps = C.laps; AG.setCourse(C); SC.setCourse(C.sc); }
     let grid = cfg && cfg.grid;
     if (!grid) { const others = []; for (let i = 0; i < CHARS.length; i++) if (i !== G.sel) others.push(i); for (let i = others.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [others[i], others[j]] = [others[j], others[i]]; } const order = others.slice(0, 7); order.splice(5, 0, G.sel); grid = order.map(ci => ({ ci, kind: ci === G.sel ? 'player' : 'ai' })); }
     grid.forEach((gEnt, gi) => {
@@ -165,7 +170,7 @@ export function createGame(R, W, KV, ui) {
     W.setLights(0); W.boxes.forEach(b => { b.t = 0; b.g.visible = true; });
     skid.count = 0; skHead = 0; AG.hurdles.forEach(h => h.down = 0); AG.treats.forEach(tr => tr.t = 0); AG.lure.idx = 30;
     ranks();
-    if (W.setScreen) W.setScreen('곧 출발!', `${CHARS[G.sel].name} 출전 · ${DIFF[G.diff].n}`);
+    if (W.setScreen) W.setScreen('곧 출발!', `${courseOf(G.course).n} · ${DIFF[G.diff].n}`);
   }
   function clearItems() { for (const b of fris) scene.remove(b.m); fris.length = 0; for (const b of saus) scene.remove(b.m); saus.length = 0; G.karts.forEach(k => { k.shield = 0; k.wet = 0; if (k.bubM) k.bubM.visible = false; if (k.cloudM) k.cloudM.visible = false; }); for (const b of squirrels) scene.remove(b.m); squirrels.length = 0; for (const b of bells) scene.remove(b.s); bells.length = 0; for (const b of balls) scene.remove(b.m); balls.length = 0; for (const m of muds) scene.remove(m.m); muds.length = 0; for (const r of rings) scene.remove(r.m); rings.length = 0; }
   function showcase() {
@@ -311,10 +316,13 @@ export function createGame(R, W, KV, ui) {
     let tl = k.aiLat;
     for (const m of muds.concat(saus)) { if (Math.hypot(m.x - k.x, m.z - k.z) < 32) { const ml = (m.x - CX[k.idx]) * RX[k.idx] + (m.z - CZ[k.idx]) * RZ[k.idx]; if (Math.abs(ml - tl) < 4) tl = ml + (ml > 0 ? -5 : 5); } }
     if (!k.item && !k.roll) for (const b of W.boxes) { if (b.t > 0) continue; const dx = b.x - k.x, dz = b.z - k.z, d = Math.hypot(dx, dz); if (d < 36 && d > 4 && dx * Math.sin(k.h) + dz * Math.cos(k.h) > 0) { tl = (b.x - CX[k.idx]) * RX[k.idx] + (b.z - CZ[k.idx]) * RZ[k.idx]; break; } }
-    for (const h of AG.hurdles) { const d = along(k.idx, h.idx) * SEG; if (d > 3 && d < 3 + k.speed * 0.16 && !k.air && h.down <= 0 && Math.random() < 0.5 * k.skill) k.jumpQ = true; }
+    for (const h of AG.hurdles) { if (!h.on) continue; const d = along(k.idx, h.idx) * SEG; if (d > 3 && d < 3 + k.speed * 0.16 && !k.air && h.down <= 0 && Math.random() < 0.5 * k.skill) k.jumpQ = true; }
     { const d = along(k.idx, T.JUMP) * SEG; if (d > -2 && d < 45) tl = lerp(tl, 0, 0.85); }
     if (k.skill > 0.97 || Math.random() < 0.7) for (const ol of FUN.avoid(k.idx)) if (Math.abs(tl - ol) < 4.5) tl = clamp(ol + (ol > 0 ? -6.5 : 6.5), -T.ROAD + 1.5, T.ROAD - 1.5);
-    const la = Math.round((9 + k.speed * 0.42) / SEG), ti = wi(k.idx + la), tx = CX[ti] + RX[ti] * tl, tz = CZ[ti] + RZ[ti] * tl;
+    const la = Math.round((9 + k.speed * 0.42) / SEG), ti = wi(k.idx + la); let tx = CX[ti] + RX[ti] * tl, tz = CZ[ti] + RZ[ti] * tl;
+    // shortcuts: some AI dogs try the trail (more of them on harder settings) and sometimes miss the jump
+    const sct = !k.fin && k.spin <= 0 ? SC.aiTarget(k, { easy: 0.25, normal: 0.45, hard: 0.7 }[G.diff] || 0.45) : null;
+    if (sct) { tx = sct.x; tz = sct.z; if (sct.jump && !k.scJumped) { k.scJumped = true; if (Math.random() < 0.82 * k.skill) k.jumpQ = true; } else if (!sct.jump) k.scJumped = false; }
     const d = wrapA(Math.atan2(tx - k.x, tz - k.z) - k.h);
     const far = wi(k.idx + Math.round(40 / SEG)), curv = Math.abs(wrapA(T.heading(far) - T.heading(k.idx)));
     if (k.item && !k.roll && !k.fin) {
@@ -342,11 +350,11 @@ export function createGame(R, W, KV, ui) {
     } else k.steer = lerp(k.steer, I.steer, clamp(dt * 5, 0, 1));
     if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.roll = 0; if (k.isP) { sfx('item'); ui.item(k); if (ui.got) ui.got(k); buzz(12); } } }
     k.boost = Math.max(0, k.boost - dt); k.zoom = Math.max(0, k.zoom - dt); k.hop = Math.max(0, k.hop - dt); k.padCd = Math.max(0, k.padCd - dt);
-    const onRoad = Math.abs(k.lat) < T.ROAD + 1.2;
+    const onRoad = Math.abs(k.lat) < T.ROAD + 1.2 || k.onSC;
     k.stun = Math.max(0, k.stun - dt); k.shield = Math.max(0, k.shield - dt); k.wet = Math.max(0, k.wet - dt);
     let max = k.maxS * k.rb * (onRoad || k.zoom > 0 ? 1 : 0.58) * (k.stun > 0 ? 0.4 : 1) * (k.wet > 0 && k.zoom <= 0 ? 0.72 : 1);
     k.hopCd = Math.max(0, k.hopCd - dt);
-    if (k.jumpQ) { k.jumpQ = false; if (!k.air && k.spin <= 0 && k.hopCd <= 0) { k.vy = 13; k.air = true; k.y += 0.05; k.hopCd = 0.4; if (k.isP) sfx('jump'); } }
+    if (k.jumpQ) { k.jumpQ = false; if (!k.air && k.spin <= 0 && k.hopCd <= 0) { k.toIdx = k.idx; k.vy = 13; k.air = true; k.y += 0.05; k.hopCd = 0.4; if (k.isP) sfx('jump'); } }
     if (k.boost > 0) max *= 1.32; if (k.zoom > 0) max *= 1.42;
     if (k.spin > 0) { k.spin -= dt; k.spinA += dt * 13; k.speed *= Math.pow(0.15, dt); if (k.spin <= 0) { k.spinA = 0; k.spin = 0; } }
     else {
@@ -382,7 +390,7 @@ export function createGame(R, W, KV, ui) {
     k.vx = lerp(k.vx, fx, gt); k.vz = lerp(k.vz, fz, gt);
     k.x += k.vx * dt; k.z += k.vz * dt;
     const prev = k.idx; T.project(k);
-    if (Math.abs(k.lat) > T.WALL - 1) {
+    if (!SC.constrain(k, dt) && Math.abs(k.lat) > T.WALL - 1) {
       const s = Math.sign(k.lat), i = k.idx, nx = RX[i] * s, nz = RZ[i] * s;
       k.x = CX[i] + RX[i] * s * (T.WALL - 1); k.z = CZ[i] + RZ[i] * s * (T.WALL - 1); k.lat = s * (T.WALL - 1);
       const vn = k.vx * nx + k.vz * nz, sp = Math.hypot(k.vx, k.vz) + 1e-3;
@@ -402,23 +410,37 @@ export function createGame(R, W, KV, ui) {
       k.y = g; k.air = false; k.vy = clamp((g - k.gPrev) / Math.max(dt, 1e-3), -30, 30);
     } else if (k.y - g > 0.3) k.air = true;
     k.gPrev = g;
+    // shortcut hazards: logs must be jumped, puddles are best jumped
+    if (SC.act) {
+      const hz = SC.crossed(k);
+      if (hz && hz.type === 'log') {
+        if (k.y - g > 0.5) { k.boost = Math.max(k.boost, 0.7); if (k.isP) { sfx('ding'); ui.flash('통나무 점프!', 0.7, 1); } }
+        else if (k.zoom <= 0) { k.speed *= 0.3; k.stun = Math.max(k.stun, 0.7); k.drift = 0; k.boost = 0; if (k.isP) { sfx('clatter'); whine(PITCH[k.c.id]); ui.flash('통나무에 쿵! 점프로 넘어야 해요', 1.1, 1); G.shake = 0.5; buzz(50); } }
+      }
+      if (!k.air && SC.inPuddle(k)) { k.speed *= Math.pow(0.22, dt); k.wet = Math.max(k.wet, 1.6); if (k.isP && !(k.splashT > 0)) { k.splashT = 1.5; sfx('splash'); ui.flash('첨벙! 웅덩이는 점프로 건너요', 1, 1); } }
+      if (k.splashT > 0) k.splashT -= dt;
+    }
     if (W.ramp && k.vy < 8 && k.y - groundY(k) < 2 && Math.abs(k.lat) < 7 && prev !== k.idx && wi(W.ramp.idx - prev + N / 2) - N / 2 >= 0 && wi(W.ramp.idx - k.idx + N / 2) - N / 2 < 0) { k.vy = Math.max(k.vy, 15 + k.speed * 0.08); k.air = true; k.boost = Math.max(k.boost, 0.6); if (k.isP) { sfx('boost'); bark(PITCH[k.c.id], 1); ui.flash('점프!', 0.6, 1); } }
     // laps
     if (prev > N * 0.8 && k.idx < N * 0.2) {
       k.lap++; if (k.lap >= 1) k.lapT.push(G.raceT - k.lapStart); k.lapStart = G.raceT;
-      if (k.lap >= LAPS && !k.fin) { k.fin = true; k.finT = G.raceT; G.finishOrder.push(k); if (k.isP) playerFinish(); }
-      else if (k.isP && k.lap >= 0) { if (k.lap === LAPS - 1) { ui.flash('마지막 랩!', 1.5, 1); sfx('lap'); music('final'); } else if (k.lap > 0) { ui.flash('LAP ' + (k.lap + 1), 1, 1); sfx('lap'); } }
+      if (k.lap >= G.laps && !k.fin) { k.fin = true; k.finT = G.raceT; G.finishOrder.push(k); if (k.isP) playerFinish(); }
+      else if (k.isP && k.lap >= 0) { if (k.lap === G.laps - 1) { ui.flash('마지막 랩!', 1.5, 1); sfx('lap'); music('final'); } else if (k.lap > 0) { ui.flash('LAP ' + (k.lap + 1), 1, 1); sfx('lap'); } }
     } else if (prev < N * 0.2 && k.idx > N * 0.8) k.lap--;
     k.prog = k.lap + k.idx / N;
     // ---- agility ----
     const crossed = i => along(prev, i) > 0 && along(k.idx, i) <= 0;
     const hgt = k.y - groundY(k);
-    for (const h of AG.hurdles) if (crossed(h.idx) && Math.abs(k.lat) < T.ROAD + 1.2) {
-      if (hgt > 0.6) { k.boost = Math.max(k.boost, 0.6); if (k.isP) { sfx('ding'); ui.flash('허들 클리어!', 0.7, 1); } }
+    for (const h of AG.hurdles) if (h.on && crossed(h.idx) && Math.abs(k.lat) < T.ROAD + 1.2) {
+      if (hgt > 0.6) {
+        // sports day: taking off right in front of the bar (1-7 m) is a perfect jump
+        const td = k.toIdx != null ? along(k.toIdx, h.idx) * SEG : 99, perfect = courseOf(G.course).perfect && td >= 1 && td <= 7;
+        k.boost = Math.max(k.boost, perfect ? 1.25 : 0.6); if (k.isP) { sfx('ding'); if (perfect) { yip(PITCH[k.c.id]); G.shake = Math.max(G.shake, 0.25); } ui.flash(perfect ? '퍼펙트 점프!' : '허들 클리어!', perfect ? 0.9 : 0.7, 1); }
+      }
       else if (h.down <= 0) { h.down = 2.6; k.speed *= 0.5; k.spin = Math.max(k.spin, 0.35); if (k.isP) { sfx('clatter'); whine(PITCH[k.c.id]); ui.flash('허들에 걸렸어!', 0.8, 1); G.shake = 0.5; buzz(50); } else if (dist(k, G.player) < 40) sfx('clatter'); }
     }
     if (crossed(AG.aframe.idx) && Math.abs(k.lat) < AG.aframe.w) { k.boost = Math.max(k.boost, 0.6); if (k.isP) ui.flash('A-프레임!', 0.6, 1); }
-    for (const tr of AG.treats) if (tr.t <= 0 && Math.hypot(tr.x - k.x, tr.z - k.z) < (tr.air ? 3 : 2.4) && Math.abs(tr.y - k.y - 1.3) < 2.6) {
+    for (const tr of AG.treats) if (tr.on && tr.t <= 0 && Math.hypot(tr.x - k.x, tr.z - k.z) < (tr.air ? 3 : 2.4) && Math.abs(tr.y - k.y - 1.3) < 2.6) {
       tr.t = tr.air ? 1.2 : 8; k.boost = Math.max(k.boost, tr.air ? 0.6 : 0.3); if (tr.air && k.isP) { sfx('ding'); k.airN = (k.airN || 0) + 1; ui.flash('공중 뼈다귀 +1', 0.6, 1); }
       if (dist(k, G.player) < 60) for (let n = 0; n < 8; n++) sparks.emit(tr.x, tr.y, tr.z, (Math.random() - 0.5) * 5, 2 + Math.random() * 3, (Math.random() - 0.5) * 5, 0.5, '#ffd27a');
       addBones(k, 1);
@@ -448,7 +470,7 @@ export function createGame(R, W, KV, ui) {
       else if (k.draft > 0) k.draft = Math.max(0, k.draft - dt * 1.5); else if (k.draft < 0) k.draft = Math.min(0, k.draft + dt);
       if (k.isP && k.draft > 0.15 && Math.random() < 0.8) { const a = Math.random() * TAU, r = 1.2 + Math.random() * 1.6; sparks.emit(k.x + Math.cos(a) * r + sn * 3, k.y + 1.6 + Math.sin(a) * r, k.z - Math.sin(a) * r * 0 + cs * 3, -sn * 30, 0, -cs * 30, 0.25, '#ffffff', 0.5, 0); }
     }
-    if (k.isP) { let jh = 0; for (const h of AG.hurdles) { const d = along(k.idx, h.idx) * SEG; if (d > 2 && d < 34 && Math.abs(k.lat) < T.ROAD + 1.2) jh = Math.max(jh, d < 14 ? 2 : 1); } G.jumpHint = k.air ? 0 : jh; }
+    if (k.isP) { let jh = 0; for (const h of AG.hurdles) { if (!h.on) continue; const d = along(k.idx, h.idx) * SEG; if (d > 2 && d < 34 && Math.abs(k.lat) < T.ROAD + 1.2) jh = Math.max(jh, d < 14 ? 2 : 1); } G.jumpHint = k.air ? 0 : jh; }
     // fx
     const ch = Math.cos(k.h), sh = Math.sin(k.h), bx = k.x - sh * 1.6, bz = k.z - ch * 1.6;
     k.onRoad = onRoad;
@@ -545,7 +567,7 @@ export function createGame(R, W, KV, ui) {
     if (lead && lead.ci !== G.leader && G.state === 'race' && W.setScreen) { G.leader = lead.ci; W.setScreen(`선두: ${lead.c.name}`, lead.c.breed + ` · LAP ${clamp(lead.lap + 1, 1, LAPS)}/${LAPS}`); }
   }
   function rubber() {
-    const dm = DIFF[G.diff].ai, P = G.player;
+    const dm = DIFF[G.diff].ai * courseOf(G.course).ai, P = G.player;
     for (const k of G.karts) {
       if (k.isP) { k.rb = 1; continue; }
       const gap = (k.prog - P.prog) * LEN; let r = dm * k.skill;
@@ -700,7 +722,7 @@ export function createGame(R, W, KV, ui) {
     cullProps();
     const p = G.player; return { speed: G.state === 'race' ? clamp(Math.abs(p.speed) / 55, 0, 1) : 0, boost: G.state === 'race' && (p.boost > 0 || p.zoom > 0) ? 1 : 0 };
   };
-  G.AG = AG; G.PITCH = PITCH; G.FUN = FUN;
+  G.AG = AG; G.PITCH = PITCH; G.FUN = FUN; G.SC = SC;
   G.showcase = showcase; G.setupRace = setupRace; G.ITEMS = ITEMS; G.IKEYS = IKEYS;
   return G;
 }

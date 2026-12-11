@@ -51,7 +51,13 @@ const GradeShader = {
 };
 
 export function createRenderer(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  // Try the fast GPU first, then the browser's default and a low-power context: some laptops and locked-down browsers
+  // refuse a 'high-performance' request but grant an ordinary one. If none works, WebGL itself is unavailable here.
+  let renderer = null, lastErr = null;
+  for (const opt of [{ powerPreference: 'high-performance' }, { powerPreference: 'default' }, { powerPreference: 'low-power', precision: 'mediump' }]) {
+    try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, ...opt }); break; } catch (e) { lastErr = e; console.warn('[나르 그랑프리] WebGL context failed with', opt, e); }
+  }
+  if (!renderer) { const e = new Error('WEBGL_CONTEXT: ' + (lastErr && lastErr.message || 'unavailable')); e.code = 'webgl'; throw e; }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.54;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;

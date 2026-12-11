@@ -16,7 +16,7 @@ export function createMP(G, hooks) {
     if (!M.net) { M.status = 'off'; hooks.onChange(); return; }
     M.publish();
   };
-  M.publish = () => { if (M.net) M.net.set({ n: M.name.slice(0, 12), ci: G.sel, t0: M.t0, ph: M.phase, rd: !!hooks.ready() }); };
+  M.publish = () => { if (M.net) M.net.set({ n: M.name.slice(0, 12), ci: G.sel, t0: M.t0, ph: M.phase, rd: !!hooks.ready(), c: String(G.course || 'gp').slice(0, 12) }); };
   M.setName = n => { M.name = String(n || '').trim().slice(0, 12) || M.name; try { localStorage.setItem('nargp-name', M.name); } catch (e) { } M.publish(); hooks.onChange(); };
   const valid = p => p && p.data && typeof p.data.t0 === 'number';
   M.humans = () => M.peers.filter(valid);
@@ -24,13 +24,15 @@ export function createMP(G, hooks) {
   M.isHost = () => { const h = M.host(); return !h || h.me; };
   M.lobby = () => M.humans().filter(p => p.data.ph === 'lobby' && p.data.rd);
   M.online = () => !!M.net && M.status === 'on' && M.humans().length > 1;
+  // the room races on the host's course
+  M.hostCourse = () => { const h = M.host(); return h && h.data && typeof h.data.c === 'string' ? h.data.c : null; };
 
   // host: start a race for everyone waiting in the lobby
   M.startRace = () => {
     const humans = M.lobby().sort((a, b) => a.data.t0 - b.data.t0).slice(0, 8), used = new Set(), g = [];
     for (const p of humans) { let ci = p.data.ci | 0; if (ci < 0 || ci > 7 || used.has(ci)) ci = [0, 1, 2, 3, 4, 5, 6, 7].find(i => !used.has(i)); used.add(ci); g.push([p.id, ci, String(p.data.n || '').slice(0, 12)]); }
     const bots = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => !used.has(i));
-    M.net.set({ race: { id: Date.now() % 1e9 + Math.floor(Math.random() * 1000), g, bots } });
+    M.net.set({ race: { id: Date.now() % 1e9 + Math.floor(Math.random() * 1000), g, bots, c: String(G.course || 'gp') } });
   };
   // everyone: watch the host's race announcement
   function watchRace() {
@@ -42,6 +44,7 @@ export function createMP(G, hooks) {
     const grid = [];
     for (const [id, ci, nm] of r.g) grid.push({ ci, kind: id === M.net.me ? 'player' : 'remote', key: 'p:' + id, name: nm });
     for (const ci of r.bots || []) grid.push({ ci, kind: h.me ? 'ai' : 'remote', key: 'b:' + ci });
+    if (typeof r.c === 'string' && hooks.validCourse && hooks.validCourse(r.c)) G.course = r.c;
     hooks.startRace(grid);
   }
   M.setPhase = ph => { M.phase = ph; if (ph === 'lobby') { M.active = false; if (M.net) M.net.set({ s: null, b: null, e: null }); } M.publish(); };

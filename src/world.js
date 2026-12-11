@@ -85,7 +85,7 @@ export function* buildWorld(R, onStage = () => {}) {
     const h = (a, b) => heights[b * (TRES + 1) + a];
     return lerp(lerp(h(ix, iz), h(ix + 1, iz), ax), lerp(h(ix, iz + 1), h(ix + 1, iz + 1), ax), az);
   }
-  W.heightAt = heightAt; W.waterDist = waterDist;
+  W.heightAt = heightAt; W.waterDist = waterDist; W.terrain = terrain; W.terrainH = heights;
   yield;
 
   // ---------------- sweeps along the track ----------------

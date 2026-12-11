@@ -25,7 +25,8 @@ export function buildAgility(scene, W) {
   const chevTex = tex(canvas(256, 256, g => { g.clearRect(0, 0, 256, 256); g.fillStyle = 'rgba(255,210,63,.95)'; for (let k = 0; k < 2; k++) { const y = 40 + k * 110; g.beginPath(); g.moveTo(20, y + 70); g.lineTo(128, y); g.lineTo(236, y + 70); g.lineTo(236, y + 100); g.lineTo(128, y + 34); g.lineTo(20, y + 100); g.closePath(); g.fill(); } }));
   const chevMat = new THREE.MeshStandardMaterial({ map: chevTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, roughness: 0.7 });
   const HB = 1.25; // bar height: the jump clears it easily
-  for (const i of [150, 1330, 2080]) {
+  // 'base' hurdles are out on the original course; 'many' adds the sports-day ones (3x as many); the walk has none
+  for (const [i, set] of [[150, 'base'], [1330, 'base'], [2080, 'base'], ...[500, 800, 1100, 1290, 1560, 1790].map(i => [i, 'many'])]) {
     const g = new THREE.Group(), w = T.ROAD + 1.4;
     for (const s of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 10.4, 12).translate(0, 5.2, 0), postMat); post.position.x = s * w; g.add(post);
@@ -37,8 +38,8 @@ export function buildAgility(scene, W) {
     const pivot = new THREE.Group(); pivot.position.set(w, HB, 0); pivot.userData.dyn = true; g.add(pivot);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 2 * w, 16).rotateZ(Math.PI / 2), barMat); bar.position.set(-w, 0, 0); pivot.add(bar);
     for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.16, HB, 0.16).translate(0, HB / 2, 0), plastic('#ffffff')); st.position.set(s * (w - 0.6), 0, 0.35); g.add(st); }
-    put(g, i, 0); A.hurdles.push({ idx: i, pivot, down: 0 });
-    for (const d of [14, 26, 38]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), chevMat); const j = wi(i - sIdx(d)); const [x, y, z] = T.at(j, 0, 0.09); c.position.set(x, y, z); c.rotation.y = T.heading(j); scene.add(c); }
+    put(g, i, 0); g.userData.dyn = true; const hr = { idx: i, pivot, down: 0, set, g, chev: [], on: set === 'base' }; A.hurdles.push(hr);
+    for (const d of [14, 26, 38]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), chevMat); c.userData.dyn = true; hr.chev.push(c); const j = wi(i - sIdx(d)); const [x, y, z] = T.at(j, 0, 0.09); c.position.set(x, y, z); c.rotation.y = T.heading(j); scene.add(c); }
   }
 
   // ---- jump ramp: a trail of golden bones hanging in the flight path, only reachable mid-air ----
@@ -64,13 +65,13 @@ export function buildAgility(scene, W) {
   const boneG = mergeGeometries([new THREE.CylinderGeometry(0.2, 0.2, 1.2, 8, 1, true).rotateZ(Math.PI / 2), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => new THREE.SphereGeometry(0.29, 9, 7).translate(a * 0.62, b * 0.18, 0))]);
   const spots = [...airSpots];
   // [start index, pattern]: 0 centre line, 1 sweeping arc, 2 diagonal, 3 left lane, 4 right lane
-  for (const [i0, pat] of [[40, 3], [318, 0], [560, 1], [860, 2], [1060, 4], [1160, 0], [1520, 1], [1700, 2], [1938, 0], [2200, 1]]) for (let k = 0; k < 5; k++) {
-    const i = wi(i0 + sIdx(4.5) * k), lat = pat === 0 ? 0 : pat === 1 ? Math.sin(k / 4 * Math.PI) * 7 - 3.5 : pat === 2 ? (k - 2) * 2.8 : pat === 3 ? -7 : 7; spots.push({ i, lat }); }
+  for (const [i0, pat, setOf] of [[40, 3], [318, 0], [560, 1], [860, 2], [1060, 4], [1160, 0], [1520, 1], [1700, 2], [1938, 0], [2200, 1], ...[[120, 2], [640, 1], [1000, 0], [1250, 4], [1480, 1], [1790, 3], [2120, 0]].map(([i, p]) => [i, p, 'walk'])]) for (let k = 0; k < 5; k++) {
+    const i = wi(i0 + sIdx(4.5) * k), lat = pat === 0 ? 0 : pat === 1 ? Math.sin(k / 4 * Math.PI) * 7 - 3.5 : pat === 2 ? (k - 2) * 2.8 : pat === 3 ? -7 : 7; spots.push({ i, lat, set: setOf || null }); }
   const trMesh = new THREE.InstancedMesh(boneG, new THREE.MeshStandardMaterial({ color: '#fff1c9', emissive: '#ffb02e', emissiveIntensity: 1.1, roughness: 0.35 }), spots.length);
   trMesh.castShadow = true; scene.add(trMesh);
   const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: tex(canvas(64, 64, g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,220,120,.9)'); r.addColorStop(1, 'rgba(255,180,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), spots.length);
   halo.frustumCulled = false; scene.add(halo);
-  spots.forEach(s => { const [x, y, z] = T.at(s.i, s.lat); A.treats.push({ x, y: s.h ? CY[T.JUMP] + s.h : y + 1.3, z, t: 0, air: !!s.h }); });
+  spots.forEach(s => { const [x, y, z] = T.at(s.i, s.lat); A.treats.push({ x, y: s.h ? CY[T.JUMP] + s.h : y + 1.3, z, t: 0, air: !!s.h, set: s.set, on: !s.set }); });
 
   // ---- lure: a plush bunny on the inside rail, pulling the pack ----
   {
@@ -95,11 +96,16 @@ export function buildAgility(scene, W) {
     for (const h of A.hurdles) { h.down = Math.max(0, h.down - dt); h.pivot.rotation.z = lerp(h.pivot.rotation.z, h.down > 0 ? 1.25 : 0, clamp(dt * 8, 0, 1)); }
     A.flags.forEach((f, k) => { f.rotation.x = Math.sin(t * 5 + k) * 0.25; f.scale.y = 1 + Math.sin(t * 7 + k * 2) * 0.08; });
     const cq = cam ? cam.quaternion : q;
-    A.treats.forEach((tr, k) => { if (tr.t > 0) tr.t -= dt; const sc = tr.t > 0 ? s0 : s1; e.set(0, t * 2 + k, Math.sin(t * 3 + k) * 0.3); q.setFromEuler(e); v.set(tr.x, tr.y + Math.sin(t * 3 + k) * 0.2, tr.z); m4.compose(v, q, sc); trMesh.setMatrixAt(k, m4); m4.compose(v, cq, sc); halo.setMatrixAt(k, m4); });
+    A.treats.forEach((tr, k) => { if (tr.t > 0) tr.t -= dt; const sc = tr.t > 0 || !tr.on ? s0 : s1; e.set(0, t * 2 + k, Math.sin(t * 3 + k) * 0.3); q.setFromEuler(e); v.set(tr.x, tr.y + Math.sin(t * 3 + k) * 0.2, tr.z); m4.compose(v, q, sc); trMesh.setMatrixAt(k, m4); m4.compose(v, cq, sc); halo.setMatrixAt(k, m4); });
     trMesh.instanceMatrix.needsUpdate = true; halo.instanceMatrix.needsUpdate = true;
     const L = A.lure, target = leadIdx == null ? 30 : leadIdx + sIdx(32);
     L.idx = lerp(L.idx, L.idx + along(Math.round(L.idx) % N, wi(target)), clamp(dt * 3, 0, 1));
     const [x, y, z] = T.at(wi(L.idx), L.lat); L.g.position.set(x, y + 1.1 + Math.abs(Math.sin(t * 9)) * 0.25, z); L.g.rotation.set(0, T.heading(wi(Math.round(L.idx))), 0);
+  };
+  // which hurdles and treat lines are out for a course
+  A.setCourse = C => {
+    for (const h of A.hurdles) { h.on = C.hurdles === 'many' || (C.hurdles === 'base' && h.set === 'base'); h.g.visible = h.on; h.chev.forEach(c => (c.visible = h.on)); h.down = 0; }
+    for (const tr of A.treats) tr.on = !tr.set || tr.set === C.treats;
   };
   // extra ground height from the A-frame
   A.ground = (idx, f, lat) => { const af = A.aframe; if (!af || Math.abs(lat) > af.w) return 0; const d = Math.abs(along(af.idx, idx) + f) / af.len; return d < 1 ? af.h * (1 - d) : 0; };

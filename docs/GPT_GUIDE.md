@@ -21,6 +21,23 @@ three.js(r160) 3D 웹게임. `src/`의 모듈을 esbuild로 묶어 `index.html` 
 | src/main.js | 메뉴·UI·화면 연결 |
 | src/mp.js, net.js | 링크 공유 멀티플레이(PeerJS) |
 | src/template.html | HTML/CSS 뼈대 |
+| src/courses.js | 코스 3종 설정(이름, 바퀴 수, 허들 세트, 간식 세트, 지름길, AI 배율) |
+| src/shortcuts.js | 코스별 지름길(벽 열림, 흙길, 통나무·물웅덩이, AI가 지름길 타는 판단) |
+| src/records.js | 코스×난이도별 최고 기록(localStorage), 친구 기록 코드 만들기·읽기 |
+
+## 코스 구조 메모
+- 코스 3개는 **같은 맵(같은 트랙 곡선)** 위에서 바퀴 수·허들·간식·지름길을 바꾼 변형이다. 완전히 새 지형이 아니다.
+- 지름길은 커브 안쪽 잔디밭을 가로지르는 흙길. 해당 코스에서만 벽이 열리고, 랩 판정은 원래 트랙 기준이라 지름길로 랩을 건너뛸 수 없다.
+- 온라인 방에서는 방장이 고른 코스(presence의 `c`, race 공지의 `c`)를 모두가 따른다.
+
+## 기록 메모
+- 기록은 이 브라우저 localStorage(`nargp-rec-v1`, 친구 기록 `nargp-friends-v1`)에만 저장. 서버 없음, 기기 간 동기화 없음.
+- 공유 코드 `NAR1.<base64>.<체크섬>`: 체크섬은 복사 실수만 잡는다. 사람이 고쳐 만든 기록은 막을 수 없다.
+- 온라인 레이스 기록은 저장하지 않는다(혼자/AI 레이스만).
+
+## 로딩 실패 처리
+- WebGL을 만들 수 없으면 `src/render.js`가 'webgl' 에러를 던지고 `src/main.js`의 `failLoad`가 안내 화면 + 다시 시도 버튼을 띄운다.
+- WebGL이 없는 브라우저(일부 AI·원격 브라우저 포함)에서는 코드로 해결할 수 없다. GPU나 소프트웨어 렌더링(SwiftShader)이 켜진 브라우저가 필요하다.
 
 ## 강아지 눈 고치는 법 (src/dogs.js)
 `eye: { x, y, r, depth, yaw, iris }` — 머리 반지름 기준 비율

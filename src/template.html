@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<script>window.__BUILD='%BUILD%';(function(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/__BUILD='(\d+)'/);if(m&&m[1]!==window.__BUILD){var k='nar-up-'+m[1];try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.replace(location.pathname+'?v='+m[1]+location.hash)}}).catch(function(){})})();</script>
+<script>window.__BUILD='%BUILD%';(function(){if(!/github\.io$/.test(location.hostname))return;fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/__BUILD='(\d+)'/);if(m&&m[1]!==window.__BUILD){var k='nar-up-'+m[1];try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}var q=new URLSearchParams(location.search);q.set('v',m[1]);location.replace(location.pathname+'?'+q.toString()+location.hash)}}).catch(function(){})})();</script>
 <title>나르 그랑프리</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#241b2f">
@@ -28,6 +28,10 @@ button:disabled{opacity:.55;cursor:wait}
 #load .box{text-align:center;width:min(420px,100%)}
 #load h1{margin:0;font-family:'Black Han Sans',Jua,sans-serif;font-style:italic;font-weight:400;font-size:clamp(44px,9vw,80px);line-height:1;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink)}
 #load p{margin:14px 0 10px;font-size:18px}
+#loadSlow{font-size:15px!important}
+#loadErr{margin-top:14px;background:#fffaf0;border:3px solid var(--ink);border-radius:14px;padding:14px 16px;text-align:left}
+#loadErr b{font-size:19px}#loadErr p{font-size:15px;line-height:1.5;margin:8px 0 12px;white-space:pre-line}#loadErr small{display:block;margin-top:10px;opacity:.7;font-size:12px}
+.lbtn{font:inherit;font-size:15px;padding:6px 14px;border:3px solid var(--ink);border-radius:10px;background:var(--mint,#35d6a0);cursor:pointer}
 .prog{height:16px;border:3px solid var(--ink);border-radius:10px;background:#fffaf0;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--mint);transition:width .2s}
 #menu{display:grid;grid-template-rows:auto 1fr auto;pointer-events:none}
@@ -53,9 +57,19 @@ button:disabled{opacity:.55;cursor:wait}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px}
 .seg{background:#fff;border:2px solid var(--ink);border-radius:10px;padding:5px 11px;font-size:15px}
 .seg.on{background:var(--ink);color:#fff}
+.seg.dis{opacity:.4}
 .go{background:var(--pink);color:#fff;border:3px solid var(--ink);border-radius:16px;font-size:26px;padding:10px 16px;box-shadow:0 5px 0 var(--ink);-webkit-text-stroke:1px var(--ink);margin-top:auto}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
 .hint{font-size:13px;opacity:.7;line-height:1.4}
+.cdesc{font-size:13px;line-height:1.4;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:5px 9px}.cdesc b{font-weight:400;color:#2d8a68}
+.recline{font-size:13px;line-height:1.4;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.recline b{font-weight:400;font-size:15px}.recline .seg{padding:2px 9px;font-size:13px}
+#recM h3{margin:14px 0 6px;font-weight:400;font-size:18px}
+.rect{border-collapse:collapse;width:100%;font-size:14px}.rect td,.rect th{border:2px solid var(--ink);padding:4px 6px;text-align:center;font-weight:400}.rect th{background:#fff4d6}.rect td.on{background:#e3fbf1}
+.vs{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:5px 9px;margin:4px 0;font-size:14px}.vs .fast{color:#1b7f5c}.vs .slow{color:#c9184a}.vs button{font-size:12px;padding:1px 7px}
+.howto{margin:4px 0 8px;padding-left:20px;font-size:14px;line-height:1.5}
+#vsIn{width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:2px solid var(--ink);border-radius:10px;padding:6px 8px;margin:6px 0 0}
+#rRec{margin:8px 0;font-size:15px;line-height:1.5}#rRec .newbest{display:inline-block;background:#ffd23f;border:3px solid var(--ink);border-radius:999px;padding:2px 12px;font-size:20px;animation:nb .6s ease-in-out infinite alternate}@keyframes nb{from{transform:rotate(-3deg) scale(1)}to{transform:rotate(3deg) scale(1.08)}}
+#rRec .fast{color:#1b7f5c}#rRec .slow{color:#c9184a}
 .online{border:2px solid var(--ink);border-radius:14px;padding:8px 10px;background:#fff;display:flex;flex-direction:column;gap:6px}
 .onhead{justify-content:space-between;font-size:15px}
 #onStatus{font-size:13px;opacity:.75}
@@ -195,7 +209,21 @@ tr.me td{background:var(--mus)}
 
 <canvas id="c"></canvas>
 
-<div id="load" class="ov"><div class="box"><h1>나르 그랑프리</h1><p id="loadTxt">준비 중</p><div class="prog"><i id="loadBar"></i></div></div></div>
+<div id="load" class="ov"><div class="box"><h1>나르 그랑프리</h1><p id="loadTxt">준비 중</p><div class="prog"><i id="loadBar"></i></div>
+ <p id="loadSlow" hidden>평소보다 오래 걸리고 있어요. 조금 더 기다리거나 <button class="lbtn" id="slowRetry">다시 시도</button></p>
+ <div id="loadErr" hidden><b id="errTitle">게임을 시작하지 못했어요</b><p id="errMsg"></p><button class="lbtn" id="errRetry">다시 시도</button><small>기술적인 내용은 브라우저 개발자 도구(F12) 콘솔에 남겨 두었어요.</small></div>
+</div></div>
+<script>
+// Loading guard: lets the game code report failures on the loading screen instead of leaving it stuck on "준비 중".
+(function(){
+  function el(id){return document.getElementById(id)}
+  window.__narFail=function(title,msg){var b=el('loadErr');if(!b)return;el('load').hidden=false;el('errTitle').textContent=title;el('errMsg').textContent=msg;b.hidden=false;el('loadSlow').hidden=true;var bar=document.querySelector('#load .prog');if(bar)bar.hidden=true;el('loadTxt').hidden=true;window.__narFailed=true;};
+  function retry(){location.reload()}
+  el('errRetry').onclick=retry;el('slowRetry').onclick=retry;
+  // the game script sets __narAlive as its first statement; if it never runs (blocked, unsupported browser), say so
+  setTimeout(function(){if(!window.__narAlive&&!window.__narFailed)window.__narFail('게임 코드를 실행하지 못했어요','브라우저가 게임 스크립트를 실행하지 못했어요. 최신 크롬·엣지·사파리·파이어폭스에서 열어 주세요.');},20000);
+})();
+</script>
 
 <div id="menu" class="ov" hidden>
  <div class="brand"><h1>나르 그랑프리</h1><p>퍼그 나르와 친구들의 멍멍 달리기 레이스</p></div>
@@ -208,7 +236,10 @@ tr.me td{background:var(--mus)}
    <div class="stats"><div class="stat">속도<div class="bar"><i id="sSpd"></i></div></div>
    <div class="stat">가속<div class="bar"><i id="sAcc"></i></div></div>
    <div class="stat">핸들링<div class="bar"><i id="sHdl"></i></div></div></div>
+   <div class="row">코스 <span class="row" id="course"></span></div>
+   <div class="cdesc" id="cDesc"></div>
    <div class="row">난이도 <span class="row" id="diff"></span></div>
+   <div class="recline" id="recLine"></div>
    <div class="row setrow">설정 <button class="seg" id="muteM">소리 켬</button><button class="seg" id="musM">음악 켬</button><button class="seg" id="fsM" hidden>전체화면</button><button class="seg" id="dexM">아이템 도감</button><button class="seg" id="credM">모델 출처</button></div>
    <div class="online" id="online">
     <div class="row onhead"><b>온라인</b><span id="onStatus">연결 중…</span></div>
@@ -256,7 +287,8 @@ tr.me td{background:var(--mus)}
 <div id="result" class="ov" hidden style="background:rgba(36,27,47,.35)">
  <div class="card"><h2 id="rTitle">결과</h2><p id="rSub"></p>
   <div style="overflow-x:auto"><table id="rTable"></table></div>
-  <div class="btns"><button class="p" id="restart2">한 판 더!</button><button id="toMenu2">캐릭터 선택</button></div></div>
+  <div id="rRec"></div>
+  <div class="btns"><button class="p" id="restart2">한 판 더!</button><button id="toMenu2">캐릭터 선택</button><button id="rShare" hidden>기록 공유</button></div></div>
 </div>
 <button id="mute" aria-label="소리" hidden>소리 켬</button>
 <button id="fsBtn" hidden>전체화면</button>
@@ -269,6 +301,26 @@ tr.me td{background:var(--mus)}
  <div class="card"><h2>아이템 도감</h2><p>발바닥 상자를 지나가면 아이템이 나와요. 뒤처질수록 강한 아이템이 잘 나와요.</p>
   <ul class="dexl" id="dexList"></ul>
   <div class="btns"><button class="p" id="dexClose">닫기</button></div></div>
+</div>
+<div id="recM" class="ov" hidden style="background:rgba(36,27,47,.45)">
+ <div class="card"><h2>내 기록 · 친구와 겨루기</h2>
+  <p class="hint" id="recStore"></p>
+  <h3>내 최고 기록</h3>
+  <div style="overflow-x:auto"><table class="rect" id="recTable"></table></div>
+  <h3 id="vsHead">친구 기록 비교</h3>
+  <div id="vsList"></div>
+  <h3>친구와 기록 주고받기</h3>
+  <ol class="howto">
+   <li>같은 <b>코스</b>와 <b>난이도</b>로 각자 달려요.</li>
+   <li><b>내 기록 공유</b>를 누르면 링크가 복사돼요. 카톡 등으로 친구에게 보내요.</li>
+   <li>친구가 보낸 링크를 열거나, 링크·코드를 아래 칸에 붙여 넣고 <b>친구 기록 넣기</b>를 눌러요.</li>
+  </ol>
+  <div class="btns"><button class="p" id="shareRec">내 기록 공유 (지금 고른 코스·난이도)</button></div>
+  <textarea id="vsIn" rows="2" placeholder="친구가 보낸 링크나 NAR1.로 시작하는 코드를 붙여 넣으세요"></textarea>
+  <div class="btns"><button id="vsAdd">친구 기록 넣기</button></div>
+  <p class="hint" id="vsMsg"></p>
+  <p class="hint">기록은 이 기기의 이 브라우저에만 저장돼요. 다른 폰·PC와 자동으로 맞춰지지 않고, 전 세계 온라인 랭킹도 아니에요. 친구 기록은 친구가 보낸 코드 그대로라서 진짜인지 확인할 방법은 없어요.</p>
+  <div class="btns"><button class="p" id="recClose">닫기</button></div></div>
 </div>
 <div id="toast" hidden></div>
 <div id="rotate" class="ov" hidden><div class="rbox"><div class="phone"></div><h2>폰을 가로로 돌려주세요</h2><p>가로 화면에서 조작이 훨씬 편해요</p><button class="seg" id="rotateSkip">세로로 계속하기</button></div></div>
