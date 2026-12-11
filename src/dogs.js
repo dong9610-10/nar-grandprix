@@ -11,7 +11,7 @@ export const CHARS = [
     desc: '짧은 다리, 폭발적인 가속. 엉덩이 실룩실룩 달리기가 트레이드마크예요.' },
   { id: 'daun', earS: 1.22, name: '다운', breed: '웰시코기', kart: '#3a3a46', kart2: '#f5f5f5', scarf: '#e94560', fur: '#1c1a1c', sheen: '#b4adbd', furLen: 0.03, furDen: 80, spd: 3, acc: 4, hdl: 5, glbH: 2.65, earKind: 'prick', noTail: true, gfur: { len: 0.016, den: 150 },
     desc: '꼬리 없는 블랙&화이트 웰시코기. 눈썹 위 갈색 점이 매력! 짧은 다리로 코너를 칼같이 돌아요.' },
-  { id: 'choco', eye: { x: 0.26, y: 0.27, yaw: 0.1, depth: 0.75 }, texMul: 1.35, name: '초코', breed: '닥스훈트', kart: '#7c4ddb', kart2: '#ffb3c7', scarf: '#ffb3c7', fur: '#4a2919', sheen: '#9a6a4a', furLen: 0.025, furDen: 80, spd: 5, acc: 2, hdl: 3, bl: 1.25, glbH: 2.05, earKind: 'drop', gfur: { len: 0.012, den: 120 },
+  { id: 'choco', eye: { x: 0.31, y: 0.2, yaw: 0.35, depth: 0.85, r: 0.09 }, texMul: 1.35, name: '초코', breed: '닥스훈트', kart: '#7c4ddb', kart2: '#ffb3c7', scarf: '#ffb3c7', fur: '#4a2919', sheen: '#9a6a4a', furLen: 0.025, furDen: 80, spd: 5, acc: 2, hdl: 3, bl: 1.25, glbH: 2.05, earKind: 'drop', gfur: { len: 0.012, den: 120 },
     desc: '긴 허리 덕분에 최고 속도가 빨라요. 코너에선 조심!' },
   { id: 'gureum', name: '구름', breed: '비숑', kart: '#ec4899', kart2: '#ffffff', scarf: '#7dd3fc', fur: '#f7f4ec', sheen: '#ffffff', furLen: 0.075, furDen: 50, spd: 2, acc: 4, hdl: 5, hs: 1.08, glbH: 2.3, earKind: 'drop', gfur: { len: 0.06, den: 70 },
     desc: '솜사탕 같은 비숑. 핸들링이 가장 부드러워요.' },

@@ -528,7 +528,7 @@ export function* buildWorld(R, onStage = () => {}) {
     const ramp = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ map: X.chevron, roughness: 0.5 }));
     const i = T.JUMP, g = new THREE.Group(); g.add(ramp); g.position.set(CX[i], CY[i] + 0.02, CZ[i]); g.rotation.y = T.heading(i); add(g);
     W.ramp = { idx: i, len: Math.round(7 / T.SEG) };
-    const st = signTex('점프 주의!', '#ffd23f', '#241b2f', 512, 128, 72);
+    const st = signTex('점프! 공중 뼈다귀', '#ffd23f', '#241b2f', 512, 128, 52);
     for (const sd of [-1, 1]) { const j = wi(i - 70), [x, y, z] = T.at(j, sd * (BW + 2)); const sg = new THREE.Group(); const p = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshStandardMaterial({ map: st, side: THREE.DoubleSide })); p.position.y = 4; sg.add(p); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4, 6), M.darkMetal); pole.position.y = 2; sg.add(pole); sg.position.set(x, y, z); sg.rotation.y = T.heading(j) + Math.PI; add(sg); }
   }
 

@@ -417,10 +417,9 @@ export function createGame(R, W, KV, ui) {
       if (hgt > 0.6) { k.boost = Math.max(k.boost, 0.6); if (k.isP) { sfx('ding'); ui.flash('허들 클리어!', 0.7, 1); } }
       else if (h.down <= 0) { h.down = 2.6; k.speed *= 0.5; k.spin = Math.max(k.spin, 0.35); if (k.isP) { sfx('clatter'); whine(PITCH[k.c.id]); ui.flash('허들에 걸렸어!', 0.8, 1); G.shake = 0.5; buzz(50); } else if (dist(k, G.player) < 40) sfx('clatter'); }
     }
-    if (crossed(AG.hoop.idx) && Math.hypot(k.lat, k.y + 1.6 - AG.hoop.y) < AG.hoop.r) { k.boost = Math.max(k.boost, 1.5); if (k.isP) { sfx('ding'); ui.flash('타이어 통과!', 1, 1); G.shake = 0.3; } }
     if (crossed(AG.aframe.idx) && Math.abs(k.lat) < AG.aframe.w) { k.boost = Math.max(k.boost, 0.6); if (k.isP) ui.flash('A-프레임!', 0.6, 1); }
-    for (const tr of AG.treats) if (tr.t <= 0 && Math.hypot(tr.x - k.x, tr.z - k.z) < 2.4 && Math.abs(tr.y - k.y - 1.3) < 2.6) {
-      tr.t = 8; k.boost = Math.max(k.boost, 0.3);
+    for (const tr of AG.treats) if (tr.t <= 0 && Math.hypot(tr.x - k.x, tr.z - k.z) < (tr.air ? 3 : 2.4) && Math.abs(tr.y - k.y - 1.3) < 2.6) {
+      tr.t = tr.air ? 1.2 : 8; k.boost = Math.max(k.boost, tr.air ? 0.6 : 0.3); if (tr.air && k.isP) { sfx('ding'); k.airN = (k.airN || 0) + 1; ui.flash('공중 뼈다귀 +1', 0.6, 1); }
       if (dist(k, G.player) < 60) for (let n = 0; n < 8; n++) sparks.emit(tr.x, tr.y, tr.z, (Math.random() - 0.5) * 5, 2 + Math.random() * 3, (Math.random() - 0.5) * 5, 0.5, '#ffd27a');
       addBones(k, 1);
     }

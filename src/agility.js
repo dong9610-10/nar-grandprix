@@ -41,17 +41,11 @@ export function buildAgility(scene, W) {
     for (const d of [14, 26, 38]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), chevMat); const j = wi(i - sIdx(d)); const [x, y, z] = T.at(j, 0, 0.09); c.position.set(x, y, z); c.rotation.y = T.heading(j); scene.add(c); }
   }
 
-  // ---- tyre jump: a hoop hanging in the ramp's flight path ----
-  const hi = wi(T.JUMP + sIdx(19)), hoopY = CY[T.JUMP] + 6.0;
+  // ---- jump ramp: a trail of golden bones hanging in the flight path, only reachable mid-air ----
+  const airSpots = [[6, 1.8], [12, 3.2], [18, 3.9], [24, 3.9], [30, 3.3]].flatMap(([d, h]) => [-5, 0, 5].map(lat => ({ i: wi(T.JUMP + d), lat, h: 1.4 + h + 1.3 })));
   {
-    const g = new THREE.Group(), [x, , z] = T.at(hi, 0);
-    const tyre = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.42, 16, 40), new THREE.MeshStandardMaterial({ color: '#1d1c21', roughness: 0.85, normalMap: M.tread })); tyre.position.y = hoopY - CY[hi]; g.add(tyre);
-    const tape = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.44, 6, 40, Math.PI / 3), plastic('#ff6f91')); tape.position.copy(tyre.position); g.add(tape);
-    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, hoopY - CY[hi] + 3, 10), plastic('#f2b630')); p.position.set(s * 3.6, (hoopY - CY[hi] + 3) / 2 - 0.2, 0); g.add(p); }
-    const top = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.35, 0.35), plastic('#f2b630')); top.position.y = hoopY - CY[hi] + 2.8; g.add(top);
-    for (const s of [-1, 1]) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 4), M.chrome); ch.position.set(s * 1.4, hoopY - CY[hi] + 2.5, 0); g.add(ch); }
-    g.position.set(x, CY[hi], z); g.rotation.y = T.heading(hi); scene.add(g); g.traverse(m => { if (m.isMesh) m.castShadow = true; });
-    A.hoop = { idx: hi, y: hoopY, r: 2.5, g: tyre };
+    const ringG = new THREE.TorusGeometry(1.25, 0.09, 8, 28), ringM = new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.55 });
+    for (const sp of airSpots) { const [x, , z] = T.at(sp.i, sp.lat); const r = new THREE.Mesh(ringG, ringM); r.position.set(x, CY[T.JUMP] + sp.h, z); r.rotation.y = T.heading(sp.i); scene.add(r); }
   }
 
   // ---- A-frame in the bedroom straight ----
@@ -68,7 +62,7 @@ export function buildAgility(scene, W) {
 
   // ---- collectible bones: fill the zoomies gauge ----
   const boneG = mergeGeometries([new THREE.CylinderGeometry(0.2, 0.2, 1.2, 8, 1, true).rotateZ(Math.PI / 2), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => new THREE.SphereGeometry(0.29, 9, 7).translate(a * 0.62, b * 0.18, 0))]);
-  const spots = [];
+  const spots = [...airSpots];
   // [start index, pattern]: 0 centre line, 1 sweeping arc, 2 diagonal, 3 left lane, 4 right lane
   for (const [i0, pat] of [[40, 3], [318, 0], [560, 1], [860, 2], [1060, 4], [1160, 0], [1520, 1], [1700, 2], [1938, 0], [2200, 1]]) for (let k = 0; k < 5; k++) {
     const i = wi(i0 + sIdx(4.5) * k), lat = pat === 0 ? 0 : pat === 1 ? Math.sin(k / 4 * Math.PI) * 7 - 3.5 : pat === 2 ? (k - 2) * 2.8 : pat === 3 ? -7 : 7; spots.push({ i, lat }); }
@@ -76,7 +70,7 @@ export function buildAgility(scene, W) {
   trMesh.castShadow = true; scene.add(trMesh);
   const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: tex(canvas(64, 64, g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,220,120,.9)'); r.addColorStop(1, 'rgba(255,180,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), spots.length);
   halo.frustumCulled = false; scene.add(halo);
-  spots.forEach(s => { const [x, y, z] = T.at(s.i, s.lat); A.treats.push({ x, y: y + 1.3, z, t: 0 }); });
+  spots.forEach(s => { const [x, y, z] = T.at(s.i, s.lat); A.treats.push({ x, y: s.h ? CY[T.JUMP] + s.h : y + 1.3, z, t: 0, air: !!s.h }); });
 
   // ---- lure: a plush bunny on the inside rail, pulling the pack ----
   {
