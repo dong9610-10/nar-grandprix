@@ -23,9 +23,27 @@ export const keyOf = (c, d) => c + '|' + d;
 const okTime = t => typeof t === 'number' && isFinite(t) && t > 20 && t < 3600;
 const clean = s => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
 
+// keep only well-formed entries: "course|difficulty" -> { t: seconds, dog: id, ts: ms }. Anything else that ended up in
+// storage (hand edits, an old or broken version, a half-written value) is dropped instead of breaking the menus.
+const KEY_RE = /^[a-z]{1,12}\|[a-z]{1,8}$/;
+function normRecs(r) {
+  const out = {}; if (!r || typeof r !== 'object' || Array.isArray(r)) return out;
+  if (r.__migrated) out.__migrated = 1;
+  for (const k of Object.keys(r)) {
+    const v = r[k]; if (!KEY_RE.test(k) || !v || typeof v !== 'object') continue;
+    const t = typeof v.t === 'number' ? Math.round(v.t * 100) / 100 : NaN; if (!okTime(t)) continue;
+    out[k] = { t, dog: clean(v.dog), ts: Number.isFinite(v.ts) ? v.ts : 0 };
+  }
+  return out;
+}
+function normFriend(r) {
+  if (!r || typeof r !== 'object' || typeof r.c !== 'string' || typeof r.d !== 'string' || typeof r.t !== 'number' || !okTime(r.t)) return null;
+  const c = r.c, d = r.d; if (!/^[a-z]{1,12}$/.test(c) || !/^[a-z]{1,8}$/.test(d)) return null;
+  return { c, d, t: Math.round(r.t * 100) / 100, dog: clean(r.dog), n: clean(r.n) || '친구', ts: Number.isFinite(r.ts) ? r.ts : 0 };
+}
+
 export function all() {
-  const r = read(KEY, {});
-  if (!r || typeof r !== 'object' || Array.isArray(r)) return {};
+  const r = normRecs(read(KEY, {}));
   // older versions kept one best time per dog + difficulty on the original course: carry the fastest over once
   if (!r.__migrated) {
     const old = read(OLD, {});
@@ -75,8 +93,9 @@ export function decode(text, validCourses, validDiffs) {
 }
 
 // ---- friends' records (same browser only) ----
-export function friends() { const f = read(FKEY, []); return Array.isArray(f) ? f.filter(r => r && okTime(r.t) && typeof r.c === 'string' && typeof r.d === 'string') : []; }
+export function friends() { const f = read(FKEY, []); return Array.isArray(f) ? f.map(normFriend).filter(Boolean).slice(-60) : []; }
 export function addFriend(rec) {
+  rec = normFriend(rec); if (!rec) return 'bad';
   const f = friends(), i = f.findIndex(r => r.n === rec.n && r.c === rec.c && r.d === rec.d);
   let res = 'new';
   if (i >= 0) { if (rec.t < f[i].t) { f[i] = rec; res = 'better'; } else res = 'same'; } else f.push(rec);

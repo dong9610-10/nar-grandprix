@@ -18,7 +18,8 @@ window.__narAlive = true;
 const WEBGL_HELP = '이 게임은 WebGL이라는 기능으로 3D 화면을 그려요. 지금 브라우저에서는 WebGL이 꺼져 있거나 지원되지 않아서 화면을 만들 수 없어요.\n\n• 최신 크롬·엣지·사파리·파이어폭스에서 열어 보세요.\n• 크롬·엣지라면 설정 → 시스템 → "그래픽 가속 사용"이 켜져 있는지 확인해 주세요.\n• 회사·학교 컴퓨터, 원격·자동화 브라우저(AI가 쓰는 브라우저 등)는 WebGL이 막혀 있을 수 있어요. 이 경우 게임 코드를 고쳐도 실행되지 않아요.';
 function failLoad(title, msg, err) {
   if (err) console.error('[나르 그랑프리] 로딩 실패:', err);
-  if (window.__narFail) window.__narFail(title, msg); else { const t = document.getElementById('loadTxt'); if (t) t.textContent = title + ' — ' + msg; }
+  const detail = err ? (err.name && err.name !== 'Error' ? err.name + ': ' : '') + (err.message || String(err)) : '';
+  if (window.__narFail) window.__narFail(title, msg, detail); else { const t = document.getElementById('loadTxt'); if (t) t.textContent = title + ' — ' + msg; }
 }
 function hasWebGL() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { return false; } }
 
@@ -47,12 +48,19 @@ function main() {
 
   // ---------- job scheduler (time-sliced generators) ----------
   const jobs = [];
-  function runJobs(budget) { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < budget) { const j = jobs[0]; let r; try { r = j.gen.next(); } catch (e) { jobs.length = 0; failLoad('게임을 불러오는 중 문제가 생겼어요', (j.ci != null ? '강아지 모델' : '코스와 배경') + '을 만드는 도중 오류가 났어요. 다시 시도해 보고, 계속되면 다른 브라우저에서 열어 주세요.', e); return; } if (r.done) { jobs.shift(); j.done(r.value); } } }
+  function runJobs(budget) {
+    const t0 = performance.now();
+    while (jobs.length && performance.now() - t0 < budget) {
+      const j = jobs[0];
+      try { const r = j.gen.next(); loadTick++; if (r.done) { jobs.shift(); j.done(r.value); } }
+      catch (e) { jobs.length = 0; failLoad('게임을 불러오는 중 문제가 생겼어요', (j.ci != null ? '강아지 모델' : '코스와 배경') + '을 만드는 도중 오류가 났어요. 다시 시도해 보고, 계속되면 다른 브라우저에서 열어 주세요.', e); return; }
+    }
+  }
   const NC = CHARS.length, KV = new Array(NC).fill(null);
   let W = null, G = null, stage = '준비 중', worldDone = false, kartsDone = 0;
   // loading watchdog: a slow phone keeps making progress; a real hang or crash does not
   let loadProg = -1, loadProgT = performance.now();
-  const loadErrH = e => { if (G || window.__narFailed) return; const er = e.error || e.reason; if (!er) return; failLoad('게임을 불러오는 중 문제가 생겼어요', '불러오는 도중 예상하지 못한 오류가 났어요. 다시 시도해 보고, 계속되면 다른 브라우저에서 열어 주세요.', er); };
+  const loadErrH = e => { if (G || window.__narFailed) return; const er = e.error || e.reason; if (!er) return; if (/^(chrome|moz|safari|safari-web)-extension:/.test(e.filename || '') || /-extension:\/\//.test(er && er.stack || '')) return; /* a browser add-on's error is not ours */ failLoad('게임을 불러오는 중 문제가 생겼어요', '불러오는 도중 예상하지 못한 오류가 났어요. 다시 시도해 보고, 계속되면 다른 브라우저에서 열어 주세요.', er); };
   addEventListener('error', loadErrH); addEventListener('unhandledrejection', loadErrH);
   let loadTick = 0;
   const setLoad = () => { loadTick++; const p = (worldDone ? 0.6 : 0.05) + (kartsDone / NC) * 0.4; $('#loadBar').style.width = Math.round(p * 100) + '%'; $('#loadTxt').textContent = worldDone ? `강아지 모델링 중 (${kartsDone}/${NC})` : stage; };
@@ -118,7 +126,7 @@ function main() {
   roster.innerHTML = CHARS.map((c, i) => `<button class="dog" data-i="${i}"><span class="face" style="background:${c.kart}">${c.name[0]}</span><b>${c.name}</b><small>${c.breed}</small></button>`).join('');
   roster.querySelectorAll('.dog').forEach(b => (b.onclick = () => { sel = +b.dataset.i; save(); prioritize(sel); updMenu(); initAudio(); bark(G && G.PITCH ? G.PITCH[CHARS[sel].id] : 1); if (MP) { G.sel = sel; MP.publish(); } }));
   $('#diff').innerHTML = Object.keys(DIFF).map(k => `<button class="seg" data-d="${k}">${DIFF[k].n}</button>`).join('');
-  $('#diff').querySelectorAll('.seg').forEach(b => (b.onclick = () => { diff = b.dataset.d; save(); updMenu(); }));
+  $('#diff').querySelectorAll('.seg').forEach(b => (b.onclick = () => { if (mpLocked()) { toast('온라인 방에서는 방장이 난이도를 정해요'); return; } diff = b.dataset.d; save(); if (G) G.diff = diff; updMenu(); if (MP) MP.publish(); }));
   $('#course').innerHTML = COURSE_IDS.map(k => `<button class="seg" data-c="${k}">${COURSES[k].n}</button>`).join('');
   $('#course').querySelectorAll('.seg').forEach(b => (b.onclick = () => { if (mpLocked()) { toast('온라인 방에서는 방장이 코스를 정해요'); return; } course = b.dataset.c; save(); if (G) G.course = course; updMenu(); if (MP) MP.publish(); }));
   // ---------- records ----------
@@ -137,7 +145,7 @@ function main() {
     $('#recStore').textContent = stored ? '기록은 이 브라우저에 저장돼요(새로고침해도 남아요).' : '이 브라우저는 저장이 막혀 있어서(시크릿 모드 등) 기록이 이 창을 닫으면 사라져요. 게임은 그대로 할 수 있어요.';
     const all = REC.all();
     $('#recTable').innerHTML = '<tr><th>코스</th>' + DKEYS.map(d => `<th>${DIFF[d].n}</th>`).join('') + '</tr>' + COURSE_IDS.map(c => '<tr><th>' + COURSES[c].n + '</th>' + DKEYS.map(d => { const r = all[REC.keyOf(c, d)]; return `<td class="${c === course && d === diff ? 'on' : ''}">${r && r.t ? fmt(r.t) : '-'}</td>`; }).join('') + '</tr>').join('');
-    $('#vsHead').textContent = `친구 기록 비교 · ${COURSES[course].n} · ${DIFF[diff].n}`;
+    $('#vsHead').textContent = `친구 기록 비교 · ${COURSES[course].n} · ${DIFF[diff].n} (이 기기 안에서만 비교)`;
     const mine = REC.best(course, diff), fl = REC.friendsFor(course, diff);
     let h = fl.length ? '' : '<p class="hint">이 코스·난이도에 넣은 친구 기록이 없어요.</p>';
     for (const f of fl) {
@@ -169,6 +177,7 @@ function main() {
     const r = REC.decode(text, COURSE_IDS, DKEYS);
     if (!r.ok) { if (!quiet) $('#vsMsg').textContent = r.err; return false; }
     const res = REC.addFriend(r.rec), f = r.rec;
+    if (res === 'bad') { if (!quiet) $('#vsMsg').textContent = '기록 코드를 읽지 못했어요. 코드를 다시 복사해 주세요.'; return false; }
     const what = `${f.n}님의 ${COURSES[f.c].n} · ${DIFF[f.d].n} 기록 ${fmt(f.t)}`;
     const msg = res === 'same' ? `${what}: 이미 더 좋은 기록이 있어서 그대로 뒀어요.` : `${what}을(를) 넣었어요!`;
     if (f.c !== course || f.d !== diff) { course = f.c; diff = f.d; save(); if (G) { G.course = course; } updMenu(); }
@@ -185,10 +194,10 @@ function main() {
     $('#iName').innerHTML = `${c.name}<span>${c.breed}</span>`; $('#iDesc').textContent = c.desc;
     $('#sSpd').style.width = c.spd * 20 + '%'; $('#sAcc').style.width = c.acc * 20 + '%'; $('#sHdl').style.width = c.hdl * 20 + '%';
     roster.querySelectorAll('.dog').forEach((b, i) => b.classList.toggle('on', i === sel));
-    $('#diff').querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b.dataset.d === diff));
-    if (mpLocked()) { const hc = MP.hostCourse(); if (hc && COURSES[hc]) course = hc; }
+    if (mpLocked()) { const hc = MP.hostCourse(), hd = MP.hostDiff(); if (hc && COURSES[hc]) course = hc; if (hd && DIFF[hd]) diff = hd; if (G) { G.course = course; G.diff = diff; } }
+    $('#diff').querySelectorAll('.seg').forEach(b => { b.classList.toggle('on', b.dataset.d === diff); b.classList.toggle('dis', mpLocked() && b.dataset.d !== diff); });
     $('#course').querySelectorAll('.seg').forEach(b => { b.classList.toggle('on', b.dataset.c === course); b.classList.toggle('dis', mpLocked() && b.dataset.c !== course); });
-    { const C = COURSES[course]; $('#cDesc').innerHTML = `<b>${C.tag} · ${C.laps}바퀴</b> ${C.d}<br><b>지름길</b> ${C.scHint}${mpLocked() ? '<br>온라인 방에서는 방장이 고른 코스로 달려요.' : ''}`; }
+    { const C = COURSES[course]; $('#cDesc').innerHTML = `<b>${C.tag} · ${C.laps}바퀴</b> ${C.d}<br><b>지름길</b> ${C.scHint}${mpLocked() ? '<br>온라인 방에서는 방장이 고른 코스·난이도로 달려요.' : ''}`; }
     recLine();
     const ready = kartsDone === NC;
     $('#start').disabled = !ready; $('#start').textContent = ready ? '출발! 멍!' : `강아지 준비 중… ${kartsDone}/${NC}`;
@@ -196,9 +205,10 @@ function main() {
     renderOnline();
   }
   function updMenuLite() {
-    if (mpLocked()) { const hc = MP.hostCourse(); if (hc && COURSES[hc] && hc !== course) { course = hc; G.course = course; } }
+    if (mpLocked()) { const hc = MP.hostCourse(), hd = MP.hostDiff(); if (hc && COURSES[hc]) course = hc; if (hd && DIFF[hd]) diff = hd; G.course = course; G.diff = diff; }
+    $('#diff').querySelectorAll('.seg').forEach(b => { b.classList.toggle('on', b.dataset.d === diff); b.classList.toggle('dis', mpLocked() && b.dataset.d !== diff); });
     $('#course').querySelectorAll('.seg').forEach(b => { b.classList.toggle('on', b.dataset.c === course); b.classList.toggle('dis', mpLocked() && b.dataset.c !== course); });
-    const C = COURSES[course]; $('#cDesc').innerHTML = `<b>${C.tag} · ${C.laps}바퀴</b> ${C.d}<br><b>지름길</b> ${C.scHint}${mpLocked() ? '<br>온라인 방에서는 방장이 고른 코스로 달려요.' : ''}`; recLine();
+    const C = COURSES[course]; $('#cDesc').innerHTML = `<b>${C.tag} · ${C.laps}바퀴</b> ${C.d}<br><b>지름길</b> ${C.scHint}${mpLocked() ? '<br>온라인 방에서는 방장이 고른 코스·난이도로 달려요.' : ''}`; recLine();
   }
   function mpLocked() { return !!(MP && MP.online() && MP.lobby().length > 1 && !MP.isHost()); }
   function onKartReady() { if (G) { if (G.state === 'menu') updMenu(); if (MP && kartsDone === NC) MP.publish(); } }
@@ -213,7 +223,8 @@ function main() {
   }
   function startRace(grid) {
     if (kartsDone < NC) return;
-    initAudio(); G.sel = sel; G.diff = diff; if (!grid) { landscapeNow(); G.course = course; } else if (COURSES[G.course]) course = G.course;
+    // online: course and difficulty come from the host's announcement (mp.js already put them on G)
+    initAudio(); G.sel = sel; if (!grid) { landscapeNow(); G.course = course; G.diff = diff; } else { if (COURSES[G.course]) course = G.course; if (DIFF[G.diff]) diff = G.diff; }
     if (!grid && MP && MP.online() && MP.lobby().length > 1) { if (MP.isHost()) MP.startRace(); return; }
     G.setupRace(grid ? { grid } : null); music('race'); musicDuck(false);
     if (MP) MP.setPhase(grid ? 'race' : 'solo');
@@ -417,21 +428,34 @@ function main() {
     if (!worldDone || !KV[sel]) { runJobs(45); if (worldDone && KV[sel] && !G) boot(); return; }
     if (jobs.length) runJobs(G && G.state !== 'menu' ? 4 : 28);
     if (!G) boot();
+    if (!G || window.__narFailed) return;
     t += dt;
-    if (MP) MP.tick(dt);
-    const fx = G.step(dt, t);
-    if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('#msg').style.opacity = 0; }
-    if (G.state !== 'menu' && G.state !== 'results') hud();
-    R.render(fx);
+    // one bad frame is logged and skipped; if every frame keeps failing the game is stuck, so say so and offer a retry
+    try {
+      if (MP) MP.tick(dt);
+      const fx = G.step(dt, t);
+      if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('#msg').style.opacity = 0; }
+      if (G.state !== 'menu' && G.state !== 'results') hud();
+      R.render(fx);
+      frameErr = 0;
+    } catch (e) {
+      frameErr++; if (frameErr <= 3) console.error('[나르 그랑프리] 프레임 오류:', e);
+      if (frameErr >= 30) failLoad('게임 실행 중 문제가 생겼어요', '게임 화면을 계속 그리지 못하고 있어요. 다시 시도를 누르면 처음부터 다시 불러와요. 계속되면 다른 브라우저에서 열어 주세요.', e);
+    }
   }
+  let frameErr = 0;
   function boot() {
+    try { bootInner(); }
+    catch (e) { failLoad('게임을 시작하지 못했어요', '불러오기는 끝났지만 메뉴를 여는 중에 오류가 났어요. 다시 시도해 보고, 계속되면 다른 브라우저에서 열어 주세요.', e); }
+  }
+  function bootInner() {
     G = createGame(R, W, KV, ui);
     applyQuality();
     $('#load').hidden = true;
     enterMenu();
     try { G.assist = localStorage.getItem('nargp-assist') !== '0'; } catch (er) { }
     $('#assistBtn').textContent = '조향 보조: ' + (G.assist ? '켬' : '끔'); $('#assistBtn').hidden = !isTouch;
-    MP = createMP(G, { onChange: () => { renderOnline(); if (G.state === 'menu') updMenuLite(); }, startRace: grid => startRace(grid), ready: () => kartsDone === NC, validCourse: c => !!COURSES[c] });
+    MP = createMP(G, { onChange: () => { renderOnline(); if (G.state === 'menu') updMenuLite(); }, startRace: grid => startRace(grid), ready: () => kartsDone === NC, validCourse: c => !!COURSES[c], validDiff: d => !!DIFF[d] });
     $('#nick').value = MP.name; MP.connect();
     try { const vs = new URLSearchParams(location.search).get('vs'); if (vs) { const ok = importVs(vs, true); if (ok) { openRec(); toast('친구 기록을 받았어요! 같은 코스·난이도로 도전해 보세요'); } else toast('링크 속 친구 기록을 읽지 못했어요'); const u = new URL(location.href); u.searchParams.delete('vs'); history.replaceState(null, '', u.toString()); } } catch (e) { console.warn(e); }
     window.__nar = { G, W, R, T, MP };

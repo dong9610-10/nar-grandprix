@@ -45,15 +45,6 @@ export function buildShortcuts(scene, W) {
       const o = { x: pts[j].x, z: pts[j].z, idx: hint, lat: 0 }; T.project(o); hint = o.idx;
       S.x[j] = o.x; S.z[j] = o.z; S.idx[j] = o.idx; S.lat[j] = o.lat; S.y[j] = T.heightAtIdx(o.idx);
     }
-    // barrier gaps: where the corridor crosses the wall band, one near each end
-    S.gaps = [];
-    for (const half of [[0, M / 2], [M / 2, M]]) {
-      let i0 = null, i1 = null;
-      for (let j = half[0]; j < half[1]; j++) { const l = S.lat[j] * side; if (l > T.ROAD - 2 && l < T.WALL + CW + 4) { const i = S.idx[j]; if (i0 === null || along(i0, i) < 0) i0 = i; if (i1 === null || along(i1, i) > 0) i1 = i; } }
-      if (i0 !== null) S.gaps.push([wi(i0 - sIdx(CW + 4)), wi(i1 + sIdx(CW + 4))]);
-    }
-    // hazards in world space
-    for (const h of D.hazards) { const j = clamp(Math.round(h.s * (M - 1)), 1, M - 2); S.hz.push({ ...h, j, x: S.x[j], z: S.z[j], y: S.y[j], dx: S.x[j + 1] - S.x[j - 1], dz: S.z[j + 1] - S.z[j - 1] }); }
     SC.list.push(S);
   }
   const byId = {}; SC.list.forEach(S => (byId[S.id] = S));
@@ -66,6 +57,22 @@ export function buildShortcuts(scene, W) {
     return { j: bj, d: Math.sqrt(bd) };
   }
   SC.near = near;
+  // barrier gaps = exactly the stretches of wall line that the trail corridor overlaps (plus a little margin), so the
+  // opening that is drawn and the opening a dog can pass through are the same thing
+  for (const S of SC.list) {
+    S.gaps = []; let run = null;
+    const span = along(wi(S.a - 60), wi(S.b + 60));
+    for (let k = 0; k <= span; k++) {
+      const i = wi(S.a - 60 + k), x = CX[i] + RX[i] * S.side * T.WALL, z = CZ[i] + RZ[i] * S.side * T.WALL;
+      const open = near(S, x, z).d <= CW + 0.5;
+      if (open && !run) run = [i, i]; else if (open) run[1] = i;
+      if ((!open || k === span) && run) { S.gaps.push([wi(run[0] - 2), wi(run[1] + 2)]); run = null; }
+    }
+  }
+  for (const S of SC.list) {
+    // hazards in world space
+    for (const h of S.D.hazards) { const j = clamp(Math.round(h.s * (M - 1)), 1, M - 2); S.hz.push({ ...h, j, x: S.x[j], z: S.z[j], y: S.y[j], dx: S.x[j + 1] - S.x[j - 1], dz: S.z[j + 1] - S.z[j - 1] }); }
+  }
   // is a world point inside a gap's wall band (where the barrier is cut)?
   function inGapBand(S, x, z, lo, hi) {
     for (const [g0, g1] of S.gaps) {
@@ -193,8 +200,8 @@ export function buildShortcuts(scene, W) {
       const yaw = Math.atan2(h.dx, h.dz);
       if (h.type === 'log') {
         const lg = new THREE.Group(); lg.position.set(h.x, h.y, h.z); lg.rotation.y = yaw;
-        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, PW * 2 + 1.2, 14).rotateZ(Math.PI / 2), logMat); log.position.y = 0.42; log.castShadow = true; lg.add(log);
-        for (const s of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CircleGeometry(0.42, 14), endMat); cap.position.set(s * (PW + 0.61), 0.42, 0); cap.rotation.y = s * Math.PI / 2; lg.add(cap); }
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, CW * 2 + 0.6, 14).rotateZ(Math.PI / 2), logMat); log.position.y = 0.42; log.castShadow = true; lg.add(log);
+        for (const s of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CircleGeometry(0.42, 14), endMat); cap.position.set(s * (CW + 0.31), 0.42, 0); cap.rotation.y = s * Math.PI / 2; lg.add(cap); }
         g.add(lg);
       } else if (h.type === 'puddle') {
         const pd = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), puddleMat); pd.scale.set(PW + 0.8, 1, h.len / 2); pd.position.set(h.x, h.y + 0.13, h.z); pd.rotation.y = yaw; g.add(pd);
@@ -216,30 +223,56 @@ export function buildShortcuts(scene, W) {
 
   // ---- per dog: corridor clamp + where on the trail it is ----
   // returns true when the trail corridor took over from the wall clamp
+  // is track index i inside one of the trail's two barrier gaps (where the wall is actually cut)?
+  const inGap = (S, i) => S.gaps.some(([g0, g1]) => along(g0, i) >= 0 && along(i, g1) >= 0);
+  SC.inGap = i => !!SC.act && inGap(SC.act, i);
+  SC.reset = k => { k.scOut = false; k.onSC = false; k.scJ = -1; k.scJp = -1; };
+  const OUT = T.WALL + 1;   // outer face of the barrier: a dog outside the wall stays beyond this except at a gap
   SC.constrain = (k, dt) => {
-    k.onSC = false; const S = SC.act; if (!S) return false;
-    if (k.lat * S.side < T.ROAD - 1) { k.scJ = -1; return false; }
-    const n = near(S, k.x, k.z);
-    k.onSC = n.d < PW; k.scJp = k.scJ == null ? -1 : k.scJ; k.scJ = n.d < CW + 1 ? n.j : -1;
-    if (Math.abs(k.lat) <= T.WALL - 1) return false;   // still on the road side of the wall: nothing to clamp
-    if (n.d > CW + 6) return false;                   // nowhere near the trail: the normal wall applies
-    if (n.d > CW) {                                    // brush the edge of the corridor like a soft wall
+    k.onSC = false; const S = SC.act; if (!S) { k.scOut = false; k.scJ = -1; return false; }
+    const ls = k.lat * S.side;
+    if (!k.scOut && ls < T.ROAD - 1) { k.scJ = -1; return false; }
+    let n = near(S, k.x, k.z);
+    k.scJp = k.scJ == null ? -1 : k.scJ;
+    if (!k.scOut) {
+      // on the road side. Crossing the wall line is only possible where the barrier is cut, into the corridor
+      if (ls <= T.WALL - 1) { k.scJ = n.d < CW + 1 ? n.j : -1; k.onSC = n.d < PW; return false; }
+      if (!inGap(S, k.idx) || n.d > CW + 1.5) { k.scJ = -1; return false; }   // solid wall here: the normal wall clamp applies
+      k.scOut = true;
+    } else if (ls < OUT) {
+      if (inGap(S, k.idx)) { if (ls <= T.WALL - 1) { k.scOut = false; k.scJ = n.d < CW + 1 ? n.j : -1; k.onSC = n.d < PW; return false; } }
+      else {
+        // trying to come back through a solid stretch of barrier: push back out and bounce off it
+        const i = k.idx, nx = RX[i] * S.side, nz = RZ[i] * S.side;
+        k.x = CX[i] + nx * OUT; k.z = CZ[i] + nz * OUT; k.lat = S.side * OUT;
+        const vn = k.vx * nx + k.vz * nz; if (vn < 0) { k.vx -= nx * vn * 1.15; k.vz -= nz * vn * 1.15; k.speed *= 1 - 0.45 * clamp(-vn / (Math.abs(k.speed) + 1), 0, 1); }
+        n = near(S, k.x, k.z);
+      }
+    }
+    // inside the corridor: its edge works like a soft wall
+    if (n.d > CW) {
       const px = S.x[n.j], pz = S.z[n.j], nx = (k.x - px) / n.d, nz = (k.z - pz) / n.d;
       k.x = px + nx * CW; k.z = pz + nz * CW;
       const vn = k.vx * nx + k.vz * nz; if (vn > 0) { k.vx -= nx * vn * 1.1; k.vz -= nz * vn * 1.1; k.speed *= 1 - 0.3 * clamp(vn / (Math.abs(k.speed) + 1), 0, 1); }
-      T.project(k);
+      T.project(k); n = near(S, k.x, k.z);
     }
+    k.scJ = n.d < CW + 1 ? n.j : -1; k.onSC = n.d < PW;
     return true;
   };
-  // hazards the dog passed since the last frame
+  // hazards the dog passed since the last frame (logs span the whole corridor, so there is no way around them)
   SC.crossed = k => {
     const S = SC.act; if (!S || k.scJ < 0 || k.scJp < 0) return null;
-    for (const h of S.hz) { const a = h.type === 'puddle' ? h.j - Math.round(h.len / 2 / (S.len / M)) : h.j; if (k.scJp < a && k.scJ >= a) return h; }
+    for (const h of S.hz) if (h.type === 'log' && k.scJp < h.j && k.scJ >= h.j) return h;
     return null;
   };
+  // inside the drawn puddle ellipse (lateral radius PW + 0.8, length h.len)
   SC.inPuddle = k => {
     const S = SC.act; if (!S || k.scJ < 0) return false;
-    for (const h of S.hz) if (h.type === 'puddle') { const r = Math.round(h.len / 2 / (S.len / M)); if (Math.abs(k.scJ - h.j) <= r) { const n = near(S, k.x, k.z); return n.d < PW + 0.8; } }
+    const step = S.len / (M - 1);
+    for (const h of S.hz) if (h.type === 'puddle') {
+      const da = (k.scJ - h.j) * step / (h.len / 2); if (Math.abs(da) > 1) continue;
+      const n = near(S, k.x, k.z), dl = n.d / (PW + 0.8); if (da * da + dl * dl <= 1) return true;
+    }
     return false;
   };
   // AI: decide once per lap whether to take the trail, then follow it
@@ -251,7 +284,10 @@ export function buildShortcuts(scene, W) {
     if (along(k.idx, S.b) <= 0 && Math.abs(k.lat) < T.WALL - 2) { k.scGo = false; return null; }
     if (toA > 70) return null; // not there yet
     // missed the entrance and still on the road side well past it: give up instead of pushing into the wall
-    if (toA < -45 && Math.abs(k.lat) < T.WALL - 0.5) { k.scGo = false; return null; }
+    if (toA < -45 && !k.scOut && !inGap(S, k.idx)) { k.scGo = false; return null; }
+    // pressed against a solid stretch of barrier while still on the road: the entrance was missed, carry on by road
+    // (also when it has been rubbing the barrier for ~2/3 s anywhere: it missed the opening)
+    if (!k.scOut && k.lat * S.side > T.WALL - 1.3) { k.scWall = (k.scWall || 0) + 1; if (k.scWall > 40 || (toA < 0 && !inGap(S, k.idx))) { k.scWall = 0; k.scGo = false; return null; } } else k.scWall = 0;
     const n = near(S, k.x, k.z), step = S.len / M, look = Math.round((8 + Math.abs(k.speed) * 0.35) / step), j = Math.min(M - 1, n.j + look);
     let jump = false;
     for (const h of S.hz) { const a = h.type === 'puddle' ? h.j - Math.round(h.len / 2 / step) - 1 : h.j; const dm = (a - n.j) * step; if (dm > 2 && dm < 4 + Math.abs(k.speed) * 0.15) jump = true; }

@@ -3,6 +3,7 @@ import * as T from './track.js';
 import { clamp, lerp, wrapA, TAU, canvas, tex } from './util.js';
 import { sfx, bark, yip, whine, howl, pant, paw, whistle, cheer, ambience, music } from './audio.js';
 import { buildAgility, along, sIdx } from './agility.js';
+import { initLap, advance as advanceLap } from './laps.js';
 import { buildFun } from './fun.js';
 import { batchStatic } from './batch.js';
 import { buildShortcuts } from './shortcuts.js';
@@ -138,7 +139,7 @@ export function createGame(R, W, KV, ui) {
 
   function newKart(ci, isP) {
     const c = CHARS[ci], v = prep(ci);
-    return { c, ci, isP, v, x: 0, y: 0, z: 0, vy: 0, air: false, gPrev: 0, idx: 0, lat: 0, h: 0, speed: 0, vx: 0, vz: 0, lap: -1, prog: 0, boost: 0, zoom: 0, spin: 0, spinA: 0, drift: 0, dDir: 0, charge: 0, hop: 0, item: null, cnt: 0, roll: 0, steer: 0,
+    return { c, ci, isP, v, x: 0, y: 0, z: 0, vy: 0, air: false, gPrev: 0, idx: 0, lat: 0, h: 0, speed: 0, vx: 0, vz: 0, lap: -1, cp: 8, prog: 0, boost: 0, zoom: 0, spin: 0, spinA: 0, drift: 0, dDir: 0, charge: 0, hop: 0, item: null, cnt: 0, roll: 0, steer: 0,
       maxS: 35 + c.spd * 1.6, acc: 15 + c.acc * 3, turn: 1.5 + c.hdl * 0.16, rb: 1, aiLat: 0, aiLatT: 0, aiItemT: 2, fin: false, finT: 0, lapT: [], lapStart: 0, rank: 0, padCd: 0, skill: 1, skidD: 0, pitch: 0, treats: 0, stun: 0, draft: 0, jumpQ: false, hopCd: 0, pantN: 0, afDone: false, shield: 0, wet: 0 };
   }
   function groundY(k) {
@@ -147,6 +148,16 @@ export function createGame(R, W, KV, ui) {
     g += AG.ground(k.idx, f, k.lat);
     if (W.ramp && Math.abs(k.lat) < 7) { const d = wi(W.ramp.idx - k.idx + N / 2) - N / 2 - f; if (d >= 0 && d < W.ramp.len) g += 1.4 * (1 - d / W.ramp.len); }
     return g;
+  }
+  // laps: ordered checkpoints (laps.js), so reversing, rocking over the line or index jumps never add a lap
+  function lapStep(k, prev) {
+    const ev = advanceLap(k, prev, k.idx, N);
+    if (ev === 'lap') {
+      if (k.lap >= 1) k.lapT.push(G.raceT - k.lapStart); k.lapStart = G.raceT;
+      if (k.lap >= G.laps && !k.fin) { k.fin = true; k.finT = G.raceT; G.finishOrder.push(k); if (k.isP) playerFinish(); }
+      else if (k.isP && k.lap >= 0) { if (k.lap === G.laps - 1) { ui.flash('마지막 랩!', 1.5, 1); sfx('lap'); music('final'); } else if (k.lap > 0) { ui.flash('LAP ' + (k.lap + 1), 1, 1); sfx('lap'); } }
+    } else if (ev === 'skip' && k.isP && G.state === 'race') ui.flash('코스를 한 바퀴 다 돌아야 랩이 인정돼요', 1.4, 1);
+    k.prog = k.lap + k.idx / N;
   }
   // cfg (multiplayer): { grid: [{ ci, kind: 'player'|'ai'|'remote', key }] }
   function setupRace(cfg) {
@@ -161,7 +172,7 @@ export function createGame(R, W, KV, ui) {
       k.remote = gEnt.kind === 'remote'; k.key = gEnt.key || 'b:' + ci; k.name = gEnt.name || '';
       { const want = k.name && k.key.startsWith('p:') ? k.name : CHARS[ci].name; if (k.v.labelText !== want) { k.v.label.material.map = labelTex(want, CHARS[ci].kart); k.v.label.material.needsUpdate = true; k.v.labelText = want; } }
       const [x, y, z] = T.at(fi, lat); Object.assign(k, { x, y, z, idx: wi(Math.round(fi)), aiLat: lat, skill: 0.95 + Math.random() * 0.07 });
-      k.h = T.heading(k.idx); T.project(k, true); k.gPrev = k.y = groundY(k);
+      k.h = T.heading(k.idx); T.project(k, true); k.gPrev = k.y = groundY(k); initLap(k); SC.reset(k);
       k.v.root.visible = true; k.v.label.visible = !k.isP;
       G.karts.push(k); if (k.isP) G.player = k;
     });
@@ -239,7 +250,7 @@ export function createGame(R, W, KV, ui) {
       const ah = G.karts.find(o => o !== k && o.rank === k.rank - 1 && !o.fin), jm = ah ? clamp((ah.prog - k.prog) * LEN - 7, 0, 35) : 35;
       let ni = k.idx + Math.round(jm / SEG); if (ni >= N - 2) ni = Math.max(k.idx, N - 3);
       const lat = clamp(k.lat, -T.ROAD + 2, T.ROAD - 2), [x, , z] = T.at(ni, lat);
-      k.x = x; k.z = z; k.h = T.heading(ni); k.vx = Math.sin(k.h) * k.speed; k.vz = Math.cos(k.h) * k.speed; T.project(k); k.y = k.gPrev = groundY(k); k.vy = 0; k.air = false; k.boost = Math.max(k.boost, 0.8); k.drift = 0;
+      const wPrev = k.idx; k.x = x; k.z = z; k.h = T.heading(ni); k.vx = Math.sin(k.h) * k.speed; k.vz = Math.cos(k.h) * k.speed; k.idx = wi(ni); T.project(k); SC.reset(k); lapStep(k, wPrev); k.y = k.gPrev = groundY(k); k.vy = 0; k.air = false; k.boost = Math.max(k.boost, 0.8); k.drift = 0;
       for (const [px, py, pz] of [[ox, oy, oz], [k.x, k.y, k.z]]) if (Math.hypot(px - G.player.x, pz - G.player.z) < 80) for (let n = 0; n < 24; n++) sparks.emit(px, py + 1.5, pz, (Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8, 0.8, ['#ffffff', '#f2b630', '#7dd3fc'][n % 3]);
       if (k.isP) { sfx('lap'); bark(PITCH[k.c.id], 2); G.camSnap = true; }
     } else if (it === 'sausage') {
@@ -422,12 +433,7 @@ export function createGame(R, W, KV, ui) {
     }
     if (W.ramp && k.vy < 8 && k.y - groundY(k) < 2 && Math.abs(k.lat) < 7 && prev !== k.idx && wi(W.ramp.idx - prev + N / 2) - N / 2 >= 0 && wi(W.ramp.idx - k.idx + N / 2) - N / 2 < 0) { k.vy = Math.max(k.vy, 15 + k.speed * 0.08); k.air = true; k.boost = Math.max(k.boost, 0.6); if (k.isP) { sfx('boost'); bark(PITCH[k.c.id], 1); ui.flash('점프!', 0.6, 1); } }
     // laps
-    if (prev > N * 0.8 && k.idx < N * 0.2) {
-      k.lap++; if (k.lap >= 1) k.lapT.push(G.raceT - k.lapStart); k.lapStart = G.raceT;
-      if (k.lap >= G.laps && !k.fin) { k.fin = true; k.finT = G.raceT; G.finishOrder.push(k); if (k.isP) playerFinish(); }
-      else if (k.isP && k.lap >= 0) { if (k.lap === G.laps - 1) { ui.flash('마지막 랩!', 1.5, 1); sfx('lap'); music('final'); } else if (k.lap > 0) { ui.flash('LAP ' + (k.lap + 1), 1, 1); sfx('lap'); } }
-    } else if (prev < N * 0.2 && k.idx > N * 0.8) k.lap--;
-    k.prog = k.lap + k.idx / N;
+    lapStep(k, prev);
     // ---- agility ----
     const crossed = i => along(prev, i) > 0 && along(k.idx, i) <= 0;
     const hgt = k.y - groundY(k);
@@ -564,7 +570,7 @@ export function createGame(R, W, KV, ui) {
     const live = G.karts.filter(k => !k.fin).sort((a, b) => b.prog - a.prog);
     G.finishOrder.concat(live).forEach((k, i) => (k.rank = i));
     const lead = G.finishOrder[0] || live[0];
-    if (lead && lead.ci !== G.leader && G.state === 'race' && W.setScreen) { G.leader = lead.ci; W.setScreen(`선두: ${lead.c.name}`, lead.c.breed + ` · LAP ${clamp(lead.lap + 1, 1, LAPS)}/${LAPS}`); }
+    if (lead && lead.ci !== G.leader && G.state === 'race' && W.setScreen) { G.leader = lead.ci; W.setScreen(`선두: ${lead.c.name}`, lead.c.breed + ` · LAP ${clamp(lead.lap + 1, 1, G.laps)}/${G.laps}`); }
   }
   function rubber() {
     const dm = DIFF[G.diff].ai * courseOf(G.course).ai, P = G.player;

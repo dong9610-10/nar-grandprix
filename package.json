@@ -2,7 +2,7 @@
   "name": "nar-grandprix",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs src/main.js index.html src/template.html" },
+  "scripts": { "build": "node build.mjs src/main.js index.html src/template.html", "test": "node --test tests/*.test.mjs", "test:e2e": "node tests/e2e/game.e2e.cjs" },
   "dependencies": { "three": "0.160.0" },
   "devDependencies": { "esbuild": "0.24.0", "@gltf-transform/core": "^4", "@gltf-transform/functions": "^4", "@gltf-transform/extensions": "^4", "meshoptimizer": "0.21.0", "sharp": "0.33.5" }
 }
